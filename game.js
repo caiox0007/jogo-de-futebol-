@@ -128,14 +128,12 @@ function atualizarVisualForca() {
 function encherForca() {
   if (faseCobranca !== "forca") return;
 
-  // Enche a barra enquanto o jogador segura a tecla
   const velocidadeEnchimento = 1.85 + rodadaAtual * 0.12;
   valorForca += velocidadeEnchimento;
 
   if (valorForca >= 100) {
     valorForca = 100;
     atualizarVisualForca();
-    // Se segurar até estourar 100%, dispara o chute isolado automaticamente
     soltarEDispararChute();
     return;
   }
@@ -154,7 +152,6 @@ function comecarCarregarForca() {
   valorForca = 5;
   faseCobranca = "forca";
 
-  // Cobrador já começa a correr em direção à bola enquanto carrega o chute
   cobradorEl.style.left = "39%";
   cobradorEl.style.bottom = "14px";
 
@@ -293,7 +290,6 @@ function animarChute(resultado, posicaoX, forca, aoTerminar) {
   }, 180);
 }
 
-// Dispara o chute ao soltar o ESPAÇO ou o botão
 function soltarEDispararChute() {
   if (faseCobranca !== "forca") return;
 
@@ -352,7 +348,6 @@ function avancarRodada() {
   }
 }
 
-// Suporte a segurar/soltar o botão com mouse ou toque no celular
 btnChutar.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   if (faseCobranca === "mira") {
@@ -368,11 +363,10 @@ window.addEventListener("pointerup", () => {
 
 btnProxima.addEventListener("click", avancarRodada);
 
-// Tecla ESPAÇO: segura para carregar força, solta para chutar!
 window.addEventListener("keydown", (event) => {
   if (event.code === "Space" || event.key === " ") {
     event.preventDefault();
-    if (event.repeat) return; // Ignora repetição automática do teclado ao segurar
+    if (event.repeat) return;
 
     if (!telaInicio.classList.contains("oculto")) {
       comecarPartida();
@@ -454,3 +448,39 @@ function finalizarJogo(acabouTempo) {
     {
       type: "vrgame:finish",
       score: pontos,
+      maxScore: TOTAL_COBRANCAS,
+      timeMs: tempoTotalMs,
+      detail: { jogo: "chute-programado" }
+    },
+    "*"
+  );
+
+  notificarAlturaPortal();
+}
+
+btnIniciar.addEventListener("click", comecarPartida);
+btnReiniciar.addEventListener("click", comecarPartida);
+
+window.addEventListener("message", (event) => {
+  const dados = event.data;
+  if (!dados || typeof dados !== "object") return;
+
+  if (dados.type === "vrgame:theme") {
+    aplicarTema(dados.theme);
+  }
+
+  if (dados.type === "vrgame:fullscreen") {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+});
+
+window.addEventListener("resize", notificarAlturaPortal);
+
+window.addEventListener("load", () => {
+  window.parent.postMessage({ type: "vrgame:ready" }, "*");
+  notificarAlturaPortal();
+});
