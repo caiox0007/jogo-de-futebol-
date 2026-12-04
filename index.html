@@ -1,48 +1,112 @@
-<!doctype html>
-<html lang="pt-BR" data-theme="light">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <title>Modelo de Jogo — Jogos VR</title>
-    <link rel="stylesheet" href="style.css" />
-  </head>
-  <body>
-    <div class="app">
-      <header class="top">
-        <div>
-          <span class="kicker">Modelo</span>
-          <h1 id="title">Clique no Alvo</h1>
-          <p class="subtitle">Troque este jogo pelo seu. O contrato já está pronto.</p>
-        </div>
-        <button id="restart" class="btn" type="button">Reiniciar</button>
-      </header>
-
-      <main>
-        <div class="hud">
-          <span class="pill">Alvos: <strong id="score">0</strong>/<span id="total">10</span></span>
-          <span class="pill">Tempo: <strong id="timer">0,0s</strong></span>
-        </div>
-
-        <div id="board" class="board" aria-label="Área do jogo">
-          <p id="start-hint" class="start-hint">Clique no alvo para começar</p>
-        </div>
-      </main>
-
-      <footer class="bottom">
-        <p>Este é o arquivo <code>game.js</code>. Leia os comentários e adapte.</p>
-      </footer>
-    </div>
-
-    <div id="result" class="overlay" hidden>
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="result-title">
-        <div class="modal-icon" aria-hidden="true">🎯</div>
-        <h2 id="result-title">Muito bem!</h2>
-        <p id="result-text">Você concluiu o jogo.</p>
-        <button id="play-again" class="btn btn-primary full" type="button">Jogar de novo</button>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chute Programado</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container" id="app">
+    <!-- Cabeçalho com placar, rodada e tempo -->
+    <header class="cabecalho">
+      <div class="titulo-area">
+        <h1>Chute Programado</h1>
+        <button type="button" id="btn-tema" class="btn-topo" aria-label="Alternar tema claro ou escuro">Tema</button>
       </div>
-    </div>
+      <div class="status-bar" aria-live="polite">
+        <span class="badge">Cobrança: <strong id="texto-rodada">1/8</strong></span>
+        <span class="badge">Gols: <strong id="texto-pontos">0</strong></span>
+        <span class="badge">Tempo: <strong id="texto-tempo">03:00</strong></span>
+      </div>
+    </header>
 
-    <script src="game.js"></script>
-  </body>
+    <!-- Tela inicial do jogo -->
+    <section id="tela-inicio" class="cartao tela-ativa">
+      <h2>Monte o algoritmo do gol!</h2>
+      <p>Na programação, um <strong>algoritmo</strong> é uma sequência de passos para resolver um problema.</p>
+      <p>Leia a pista sobre o goleiro e a barreira em cada falta e escolha os <strong>3 comandos</strong> certos para marcar o gol antes de o tempo acabar!</p>
+      <button type="button" id="btn-iniciar" class="btn-principal">Começar partida</button>
+    </section>
+
+    <!-- Tela principal de jogo -->
+    <section id="tela-jogo" class="cartao oculto">
+      <!-- Cenário do estádio à noite com refletores -->
+      <div class="estadio" id="estadio">
+        <div class="refletor refletor-esq"></div>
+        <div class="refletor refletor-dir"></div>
+        <div class="arquibancada"></div>
+
+        <!-- Trave, goleiro e barreira -->
+        <div class="trave">
+          <div class="rede"></div>
+          <div class="goleiro" id="goleiro" title="Goleiro">🧤</div>
+        </div>
+
+        <div class="barreira" id="barreira" title="Barreira">🧱🧱🧱</div>
+        <div class="bola" id="bola" title="Bola">⚽</div>
+      </div>
+
+      <!-- Pista lógica (condicional SE... ENTÃO...) -->
+      <div class="quadro-pista">
+        <span class="etiqueta-pista">ANÁLISE DA JOGADA (SE / ENTÃO):</span>
+        <p id="texto-pista">Carregando jogada...</p>
+      </div>
+
+      <!-- Painel de montagem do algoritmo em 3 passos -->
+      <div class="painel-comandos">
+        <div class="grupo-comando">
+          <span class="passo-titulo">1. Direção:</span>
+          <div class="opcoes-linha" data-grupo="direcao">
+            <button type="button" class="btn-opcao" data-valor="esquerda">⬅️ Esquerda</button>
+            <button type="button" class="btn-opcao" data-valor="direita">➡️ Direita</button>
+          </div>
+        </div>
+
+        <div class="grupo-comando">
+          <span class="passo-titulo">2. Altura:</span>
+          <div class="opcoes-linha" data-grupo="altura">
+            <button type="button" class="btn-opcao" data-valor="cima">⬆️ Por cima</button>
+            <button type="button" class="btn-opcao" data-valor="baixo">⬇️ Por baixo</button>
+          </div>
+        </div>
+
+        <div class="grupo-comando">
+          <span class="passo-titulo">3. Tipo de chute:</span>
+          <div class="opcoes-linha" data-grupo="efeito">
+            <button type="button" class="btn-opcao" data-valor="chapada">🎯 Chapada</button>
+            <button type="button" class="btn-opcao" data-valor="trivela">🌀 Trivela</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resumo do algoritmo montado -->
+      <div class="algoritmo-atual" id="algoritmo-atual">
+        Seu algoritmo: selecione os 3 comandos acima.
+      </div>
+
+      <!-- Área de feedback após o chute -->
+      <div id="caixa-feedback" class="feedback oculto" role="status" aria-live="polite">
+        <strong id="titulo-feedback"></strong>
+        <p id="texto-feedback"></p>
+      </div>
+
+      <!-- Botões de ação -->
+      <div class="acoes-rodada">
+        <button type="button" id="btn-chutar" class="btn-principal" disabled>Executar Chute</button>
+        <button type="button" id="btn-proxima" class="btn-principal oculto">Próxima Cobrança</button>
+      </div>
+    </section>
+
+    <!-- Tela final -->
+    <section id="tela-fim" class="cartao oculto">
+      <h2 id="titulo-fim">Fim de jogo!</h2>
+      <p class="placar-final">Você marcou <strong id="resultado-gols">0</strong> de <strong>8</strong> gols.</p>
+      <p id="mensagem-final" class="mensagem-final"></p>
+      <button type="button" id="btn-reiniciar" class="btn-principal">Jogar novamente</button>
+    </section>
+  </main>
+
+  <script src="game.js"></script>
+</body>
 </html>
