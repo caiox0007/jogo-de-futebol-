@@ -41,11 +41,11 @@
       <div class="entrada-regras">
         <div class="regra-item">
           <span>🎯</span>
-          <p><strong>Mire na hora certa</strong> antes da mira sair da trave</p>
+          <p><strong>1º ESPAÇO:</strong> trave a direção da mira no gol</p>
         </div>
         <div class="regra-item">
-          <span>🧤</span>
-          <p><strong>Desloque o goleiro</strong> e mande para o fundo da rede</p>
+          <span>⚡</span>
+          <p><strong>2º ESPAÇO:</strong> escolha a força certa (cuidado para não isolar!)</p>
         </div>
         <div class="regra-item">
           <span>⏱️</span>
@@ -71,7 +71,7 @@
         <!-- Arquibancada e placas de publicidade -->
         <div class="arquibancada"></div>
         <div class="placa-led">
-          <span>★ GRANDE FINAL NOTURNA ★ CHUTE PROGRAMADO ★</span>
+          <span>★ GRANDE FINAL NOTURNA ★ APERTE ESPAÇO PARA CHUTAR ★</span>
         </div>
 
         <!-- Linhas do gramado em perspectiva -->
@@ -101,8 +101,20 @@
         <!-- Mira luminosa -->
         <div class="mira-alvo" id="mira-alvo" title="Mira do chute"></div>
 
-        <!-- Rastro e Bola em primeiro plano -->
-        <div class="rastro-bola" id="rastro-bola"></div>
+        <!-- Medidor de Força vertical no canto direito do campo -->
+        <div class="painel-forca" id="painel-forca" aria-label="Força do chute">
+          <span class="forca-titulo">FORÇA</span>
+          <div class="barra-forca-fundo">
+            <div class="zona-isolar" title="Forte demais (vai por cima)"></div>
+            <div class="zona-ideal" title="Força perfeita"></div>
+            <div class="zona-fraca" title="Muito fraco"></div>
+            <div class="barra-forca-nivel" id="barra-forca-nivel"></div>
+            <div class="ponteiro-forca" id="ponteiro-forca"></div>
+          </div>
+          <span class="forca-valor" id="forca-valor">0%</span>
+        </div>
+
+        <!-- Bola em primeiro plano -->
         <div class="sombra-bola" id="sombra-bola"></div>
         <div class="bola" id="bola" title="Bola"></div>
 
@@ -129,10 +141,10 @@
       <!-- Painel de controle inferior -->
       <div class="painel-inferior">
         <div class="dica-rapida" id="dica-rapida">
-          Observe a mira 🎯 e clique em CHUTAR na hora certa!
+          1º Passo: aperte <kbd>ESPAÇO</kbd> (ou clique) para travar a mira!
         </div>
-        <button type="button" id="btn-chutar" class="btn-principal btn-gigante">⚽ CHUTAR AGORA!</button>
-        <button type="button" id="btn-proxima" class="btn-principal btn-gigante btn-proximo-estilo oculto">PRÓXIMA COBRANÇA ➡️</button>
+        <button type="button" id="btn-chutar" class="btn-principal btn-gigante">🎯 TRAVAR MIRA (ESPAÇO)</button>
+        <button type="button" id="btn-proxima" class="btn-principal btn-gigante btn-proximo-estilo oculto">PRÓXIMA COBRANÇA (ESPAÇO) ➡️</button>
       </div>
     </section>
 
