@@ -1,4 +1,3 @@
-
 // Lista das 8 cobranças de falta (dificuldade aumenta aos poucos)
 const JOGADAS = [
   {
@@ -303,4 +302,72 @@ function comecarPartida() {
 }
 
 // Encerra o jogo, mostra o placar e avisa o portal escolar
-function finalizarJogo(acabouTempo
+function finalizarJogo(acabouTempo) {
+  if (jogoFinalizado) return;
+  jogoFinalizado = true;
+  clearInterval(cronometroId);
+
+  telaJogo.classList.add("oculto");
+  telaFim.classList.remove("oculto");
+
+  const tituloFim = document.getElementById("titulo-fim");
+  const resultadoGols = document.getElementById("resultado-gols");
+  const mensagemFinal = document.getElementById("mensagem-final");
+
+  tituloFim.textContent = acabouTempo ? "⏰ Tempo esgotado!" : "Fim das 8 cobranças!";
+  resultadoGols.textContent = pontos;
+
+  if (pontos >= 7) {
+    mensagemFinal.textContent = "Craque da programação! Você domina sequências e condições lógicas!";
+  } else if (pontos >= 4) {
+    mensagemFinal.textContent = "Bom jogo! Você já entendeu bem como montar algoritmos de chute.";
+  } else {
+    mensagemFinal.textContent = "Continue treinando! Leia com calma cada condição 'SE / ENTÃO' na próxima partida.";
+  }
+
+  const tempoTotalMs = Date.now() - tempoInicioPartida;
+
+  // Envia a pontuação final para o portal
+  window.parent.postMessage(
+    {
+      type: "vrgame:finish",
+      score: pontos,
+      maxScore: JOGADAS.length,
+      timeMs: tempoTotalMs,
+      detail: { jogo: "chute-programado" }
+    },
+    "*"
+  );
+
+  notificarAlturaPortal();
+}
+
+btnIniciar.addEventListener("click", comecarPartida);
+btnReiniciar.addEventListener("click", comecarPartida);
+
+// Escuta mensagens enviadas pelo portal (tema e tela cheia)
+window.addEventListener("message", (event) => {
+  const dados = event.data;
+  if (!dados || typeof dados !== "object") return;
+
+  if (dados.type === "vrgame:theme") {
+    aplicarTema(dados.theme);
+  }
+
+  if (dados.type === "vrgame:fullscreen") {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+});
+
+// Observa mudanças de tamanho da janela para ajustar o quadro no portal
+window.addEventListener("resize", notificarAlturaPortal);
+
+// Avisa o portal assim que o jogo terminar de carregar
+window.addEventListener("load", () => {
+  window.parent.postMessage({ type: "vrgame:ready" }, "*");
+  notificarAlturaPortal();
+});
