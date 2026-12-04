@@ -8,89 +8,144 @@
 </head>
 <body>
   <main class="container" id="app">
-    <!-- Cabeçalho compacto -->
+    <!-- Placar estilo transmissão de TV -->
     <header class="cabecalho">
       <div class="titulo-area">
-        <h1>Chute Programado</h1>
+        <div class="marca-tv">
+          <span class="ponto-ao-vivo"></span>
+          <h1>CHUTE PROGRAMADO</h1>
+        </div>
         <div class="status-bar" aria-live="polite">
-          <span class="badge">Chute: <strong id="texto-rodada">1/8</strong></span>
-          <span class="badge">Gols: <strong id="texto-pontos">0</strong></span>
-          <span class="badge">Tempo: <strong id="texto-tempo">03:00</strong></span>
+          <span class="badge">CHUTE <strong id="texto-rodada">1/8</strong></span>
+          <span class="badge badge-gols">GOLS <strong id="texto-pontos">0</strong></span>
+          <span class="badge">TEMPO <strong id="texto-tempo">03:00</strong></span>
           <button type="button" id="btn-tema" class="btn-topo" aria-label="Alternar tema">Tema</button>
         </div>
       </div>
     </header>
 
-    <!-- Tela inicial do jogo -->
-    <section id="tela-inicio" class="cartao tela-ativa">
-      <h2>Mano a mano contra o goleiro!</h2>
-      <p>A mira vai correr de um lado para o outro na frente do gol. Aperte <strong>CHUTAR!</strong> no momento certo!</p>
-      <p>Cuidado: se apertar quando a mira estiver fora das traves, a bola vai <strong>para fora</strong>!</p>
-      <button type="button" id="btn-iniciar" class="btn-principal">Entrar em campo</button>
+    <!-- Tela de Entrada Estilizada -->
+    <section id="tela-inicio" class="cartao tela-entrada">
+      <div class="entrada-cenario">
+        <div class="entrada-refletor esq"></div>
+        <div class="entrada-refletor dir"></div>
+        <div class="entrada-brilho"></div>
+        <div class="emblema-campeonato">
+          <span class="tag-torneio">NOITE DE DECISÃO</span>
+          <div class="bola-emblema">⚽</div>
+          <h2>CHUTE PROGRAMADO</h2>
+          <p class="subtitulo-entrada">MANO A MANO CONTRA O GOLEIRO</p>
+        </div>
+      </div>
+
+      <div class="entrada-regras">
+        <div class="regra-item">
+          <span>🎯</span>
+          <p><strong>Mire na hora certa</strong> antes da mira sair da trave</p>
+        </div>
+        <div class="regra-item">
+          <span>🧤</span>
+          <p><strong>Desloque o goleiro</strong> e mande para o fundo da rede</p>
+        </div>
+        <div class="regra-item">
+          <span>⏱️</span>
+          <p><strong>8 cobranças</strong> em 3 minutos de partida</p>
+        </div>
+      </div>
+
+      <button type="button" id="btn-iniciar" class="btn-principal btn-entrada-jogar">
+        ENTRAR EM CAMPO ⚽
+      </button>
     </section>
 
     <!-- Tela principal de jogo -->
     <section id="tela-jogo" class="cartao oculto">
-      <!-- Câmera bem de perto nas costas do batedor -->
+      <!-- Câmera de perto no estádio à noite -->
       <div class="estadio" id="estadio">
+        <div class="ceu-estrelado"></div>
         <div class="refletor refletor-esq"></div>
         <div class="refletor refletor-dir"></div>
         <div class="feixe-luz feixe-esq"></div>
         <div class="feixe-luz feixe-dir"></div>
-        <div class="arquibancada"></div>
-        <div class="linha-fundo"></div>
-        <div class="linha-area"></div>
 
-        <!-- Trave grande de perto -->
+        <!-- Arquibancada e placas de publicidade -->
+        <div class="arquibancada"></div>
+        <div class="placa-led">
+          <span>★ GRANDE FINAL NOTURNA ★ CHUTE PROGRAMADO ★</span>
+        </div>
+
+        <!-- Linhas do gramado em perspectiva -->
+        <div class="gramado">
+          <div class="linha-fundo"></div>
+          <div class="linha-area"></div>
+          <div class="meia-lua"></div>
+        </div>
+
+        <!-- Trave com profundidade e rede -->
         <div class="trave" id="trave">
-          <div class="rede"></div>
+          <div class="rede" id="rede"></div>
           <div class="goleiro" id="goleiro" title="Goleiro">
-            <div class="boneco-cabeca"></div>
-            <div class="boneco-corpo goleiro-camisa"></div>
+            <div class="boneco-cabeca">
+              <div class="cabelo-goleiro"></div>
+            </div>
+            <div class="boneco-corpo goleiro-camisa">
+              <span class="numero-camisa">1</span>
+            </div>
             <div class="goleiro-luva luva-esq"></div>
             <div class="goleiro-luva luva-dir"></div>
+            <div class="boneco-short short-goleiro"></div>
             <div class="boneco-pernas"></div>
           </div>
         </div>
 
-        <!-- Mira que corre de um lado para o outro (inclusive para fora) -->
+        <!-- Mira luminosa -->
         <div class="mira-alvo" id="mira-alvo" title="Mira do chute"></div>
 
-        <!-- Bola bem grande em primeiro plano -->
+        <!-- Rastro e Bola em primeiro plano -->
+        <div class="rastro-bola" id="rastro-bola"></div>
+        <div class="sombra-bola" id="sombra-bola"></div>
         <div class="bola" id="bola" title="Bola"></div>
 
-        <!-- Cobrador gigante bem de perto na câmera -->
+        <!-- Cobrador camisa 10 bem de perto -->
         <div class="cobrador" id="cobrador" title="Cobrador">
-          <div class="boneco-cabeca"></div>
+          <div class="sombra-jogador"></div>
+          <div class="boneco-cabeca">
+            <div class="cabelo-jogador"></div>
+          </div>
           <div class="boneco-corpo ataque-camisa">
             <span class="numero-camisa">10</span>
           </div>
+          <div class="boneco-short short-ataque"></div>
           <div class="boneco-pernas"></div>
         </div>
 
-        <!-- Aviso de Gol, Defesa ou Fora -->
+        <!-- Banner de Gol, Defesa ou Fora -->
         <div id="caixa-feedback" class="feedback-overlay oculto" role="status" aria-live="polite">
           <strong id="titulo-feedback"></strong>
           <p id="texto-feedback"></p>
         </div>
       </div>
 
-      <!-- Apenas 1 botão gigante embaixo -->
+      <!-- Painel de controle inferior -->
       <div class="painel-inferior">
         <div class="dica-rapida" id="dica-rapida">
-          Observe a mira 🎯 e clique no botão na hora certa!
+          Observe a mira 🎯 e clique em CHUTAR na hora certa!
         </div>
-        <button type="button" id="btn-chutar" class="btn-principal btn-gigante">⚽ CHUTAR!</button>
-        <button type="button" id="btn-proxima" class="btn-principal btn-gigante oculto">PRÓXIMA COBRANÇA ➡️</button>
+        <button type="button" id="btn-chutar" class="btn-principal btn-gigante">⚽ CHUTAR AGORA!</button>
+        <button type="button" id="btn-proxima" class="btn-principal btn-gigante btn-proximo-estilo oculto">PRÓXIMA COBRANÇA ➡️</button>
       </div>
     </section>
 
     <!-- Tela final -->
-    <section id="tela-fim" class="cartao oculto">
+    <section id="tela-fim" class="cartao tela-final-box oculto">
+      <div class="trofeu-final" id="trofeu-final">🏆</div>
       <h2 id="titulo-fim">Fim de jogo!</h2>
-      <p class="placar-final">Você marcou <strong id="resultado-gols">0</strong> de <strong>8</strong> gols.</p>
+      <div class="placar-card">
+        <span>PLACAR FINAL</span>
+        <p class="placar-final"><strong id="resultado-gols">0</strong> <span>/ 8 GOLS</span></p>
+      </div>
       <p id="mensagem-final" class="mensagem-final"></p>
-      <button type="button" id="btn-reiniciar" class="btn-principal">Jogar novamente</button>
+      <button type="button" id="btn-reiniciar" class="btn-principal btn-entrada-jogar">JOGAR NOVAMENTE 🔄</button>
     </section>
   </main>
 
