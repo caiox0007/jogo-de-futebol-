@@ -213,4 +213,133 @@ function animarChute(resultado, posicaoX, aoTerminar) {
 }
 
 btnChutar.addEventListener("click", () => {
-  if (!mira
+  if (!miraAtiva) return;
+
+  pararMira();
+  btnChutar.disabled = true;
+
+  const resultado = avaliarChute(posMira);
+
+  animarChute(resultado, posMira, () => {
+    btnChutar.classList.add("oculto");
+    miraEl.classList.add("oculto");
+
+    if (resultado.status === "gol") {
+      pontos++;
+      textoPontos.textContent = pontos;
+      caixaFeedback.classList.add("acerto");
+      tituloFeedback.textContent = "⚽ GOOOOOL!";
+      textoFeedback.textContent = "Bola no fundo da rede! O goleiro nem chegou perto!";
+    } else if (resultado.status === "defesa") {
+      caixaFeedback.classList.add("erro");
+      tituloFeedback.textContent = "🧤 DEFENDEU!";
+      textoFeedback.textContent = "O goleiro acertou o canto e fez uma grande defesa!";
+    } else {
+      caixaFeedback.classList.add("erro");
+      tituloFeedback.textContent = "❌ PRA FORA!";
+      textoFeedback.textContent = "Passou raspando a trave! Mire mais para dentro do gol.";
+    }
+
+    caixaFeedback.classList.remove("oculto");
+    dicaRapida.textContent = "Clique abaixo para continuar:";
+    btnProxima.textContent = rodadaAtual < TOTAL_COBRANCAS - 1 ? "PRÓXIMA COBRANÇA ➡️" : "VER RESULTADO 🏆";
+    btnProxima.classList.remove("oculto");
+    notificarAlturaPortal();
+  });
+});
+
+btnProxima.addEventListener("click", () => {
+  if (rodadaAtual < TOTAL_COBRANCAS - 1) {
+    rodadaAtual++;
+    carregarRodada();
+  } else {
+    finalizarJogo(false);
+  }
+});
+
+function comecarPartida() {
+  rodadaAtual = 0;
+  pontos = 0;
+  tempoRestante = 180;
+  jogoFinalizado = false;
+  tempoInicioPartida = Date.now();
+
+  textoTempo.textContent = formatarTempo(tempoRestante);
+  telaInicio.classList.add("oculto");
+  telaFim.classList.add("oculto");
+  telaJogo.classList.remove("oculto");
+
+  carregarRodada();
+  iniciarCronometro();
+}
+
+function finalizarJogo(acabouTempo) {
+  if (jogoFinalizado) return;
+  jogoFinalizado = true;
+  clearInterval(cronometroId);
+  pararMira();
+
+  telaJogo.classList.add("oculto");
+  telaFim.classList.remove("oculto");
+
+  const tituloFim = document.getElementById("titulo-fim");
+  const resultadoGols = document.getElementById("resultado-gols");
+  const mensagemFinal = document.getElementById("mensagem-final");
+  const trofeuFinal = document.getElementById("trofeu-final");
+
+  tituloFim.textContent = acabouTempo ? "⏰ Tempo esgotado!" : "Fim das 8 cobranças!";
+  resultadoGols.textContent = pontos;
+
+  if (pontos >= 6) {
+    trofeuFinal.textContent = "🏆";
+    mensagemFinal.textContent = "Artilheiro da noite! Você deu um show nas cobranças!";
+  } else if (pontos >= 3) {
+    trofeuFinal.textContent = "🥈";
+    mensagemFinal.textContent = "Bom jogo! Você mandou bem nas cobranças.";
+  } else {
+    trofeuFinal.textContent = "⚽";
+    mensagemFinal.textContent = "Calibre a mira e tente de novo para levantar o troféu!";
+  }
+
+  const tempoTotalMs = Date.now() - tempoInicioPartida;
+
+  window.parent.postMessage(
+    {
+      type: "vrgame:finish",
+      score: pontos,
+      maxScore: TOTAL_COBRANCAS,
+      timeMs: tempoTotalMs,
+      detail: { jogo: "chute-programado" }
+    },
+    "*"
+  );
+
+  notificarAlturaPortal();
+}
+
+btnIniciar.addEventListener("click", comecarPartida);
+btnReiniciar.addEventListener("click", comecarPartida);
+
+window.addEventListener("message", (event) => {
+  const dados = event.data;
+  if (!dados || typeof dados !== "object") return;
+
+  if (dados.type === "vrgame:theme") {
+    aplicarTema(dados.theme);
+  }
+
+  if (dados.type === "vrgame:fullscreen") {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+});
+
+window.addEventListener("resize", notificarAlturaPortal);
+
+window.addEventListener("load", () => {
+  window.parent.postMessage({ type: "vrgame:ready" }, "*");
+  notificarAlturaPortal();
+});
