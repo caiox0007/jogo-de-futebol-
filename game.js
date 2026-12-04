@@ -8,7 +8,7 @@ let cronometroId = null;
 let tempoInicioPartida = 0;
 let jogoFinalizado = false;
 
-// Fases da cobrança: "mira" -> "forca" -> "animando" -> "resultado"
+// Fases da cobrança: "mira" -> "forca" (segurando espaço) -> "animando" -> "resultado"
 let faseCobranca = "inativa";
 
 // Controle da mira horizontal
@@ -18,7 +18,6 @@ let animacaoMiraId = null;
 
 // Controle da força vertical (0% a 100%)
 let valorForca = 0;
-let direcaoForca = 1;
 let animacaoForcaId = null;
 
 // Elementos da tela
@@ -118,7 +117,7 @@ function iniciarMira() {
   moverMira();
 }
 
-// ==================== MEDIDOR DE FORÇA ====================
+// ==================== MEDIDOR DE FORÇA (SEGURANDO ESPAÇO) ====================
 function atualizarVisualForca() {
   const arredondado = Math.round(valorForca);
   barraForcaNivel.style.height = `${arredondado}%`;
@@ -126,38 +125,44 @@ function atualizarVisualForca() {
   forcaValorEl.textContent = `${arredondado}%`;
 }
 
-function moverForca() {
+function encherForca() {
   if (faseCobranca !== "forca") return;
 
-  const velocidadeForca = 1.75 + rodadaAtual * 0.14;
-  valorForca += direcaoForca * velocidadeForca;
+  // Enche a barra enquanto o jogador segura a tecla
+  const velocidadeEnchimento = 1.85 + rodadaAtual * 0.12;
+  valorForca += velocidadeEnchimento;
 
   if (valorForca >= 100) {
     valorForca = 100;
-    direcaoForca = -1;
-  } else if (valorForca <= 0) {
-    valorForca = 0;
-    direcaoForca = 1;
+    atualizarVisualForca();
+    // Se segurar até estourar 100%, dispara o chute isolado automaticamente
+    soltarEDispararChute();
+    return;
   }
 
   atualizarVisualForca();
-  animacaoForcaId = requestAnimationFrame(moverForca);
+  animacaoForcaId = requestAnimationFrame(encherForca);
 }
 
-function iniciarForca() {
+function comecarCarregarForca() {
+  if (faseCobranca !== "mira") return;
+
   cancelAnimationFrame(animacaoMiraId);
   cancelAnimationFrame(animacaoForcaId);
 
   miraEl.classList.add("travada");
-  valorForca = 0;
-  direcaoForca = 1;
+  valorForca = 5;
   faseCobranca = "forca";
 
-  dicaRapida.innerHTML = "2º Passo: aperte <kbd>ESPAÇO</kbd> para escolher a FORÇA e chutar!";
-  btnChutar.textContent = "⚡ CHUTAR COM ESSA FORÇA (ESPAÇO)";
+  // Cobrador já começa a correr em direção à bola enquanto carrega o chute
+  cobradorEl.style.left = "39%";
+  cobradorEl.style.bottom = "14px";
+
+  dicaRapida.innerHTML = "Carregando força... <strong>SOLTE <kbd>ESPAÇO</kbd> PARA CHUTAR!</strong>";
+  btnChutar.textContent = "⚡ SOLTE PARA CHUTAR!";
   btnChutar.classList.add("btn-forca-estilo");
 
-  moverForca();
+  encherForca();
 }
 
 function pararAnimacoesCobranca() {
@@ -191,13 +196,13 @@ function resetarCenario() {
 function carregarRodada() {
   textoRodada.textContent = `${rodadaAtual + 1}/${TOTAL_COBRANCAS}`;
   textoPontos.textContent = pontos;
-  dicaRapida.innerHTML = "1º Passo: aperte <kbd>ESPAÇO</kbd> (ou clique) para travar a mira!";
+  dicaRapida.innerHTML = "Segure <kbd>ESPAÇO</kbd> na direção certa para carregar a força e solte para chutar!";
 
   caixaFeedback.classList.add("oculto");
   caixaFeedback.classList.remove("acerto", "erro");
 
   btnChutar.disabled = false;
-  btnChutar.textContent = "🎯 TRAVAR MIRA (ESPAÇO)";
+  btnChutar.textContent = "⚽ SEGURE ESPAÇO PARA CHUTAR";
   btnChutar.classList.remove("oculto", "btn-forca-estilo");
   btnProxima.classList.add("oculto");
 
@@ -206,7 +211,6 @@ function carregarRodada() {
   notificarAlturaPortal();
 }
 
-// Avalia direção + força do chute
 function avaliarChute(posicaoX, forca) {
   const foiForaLado = posicaoX < 18 || posicaoX > 82;
   const isolouPorCima = forca > 78;
@@ -227,7 +231,6 @@ function avaliarChute(posicaoX, forca) {
     return { status: "fora-cima", cantoChute, cantoGoleiro };
   }
 
-  // Se foi muito fraco, o goleiro alcança mesmo pulando meio atrasado
   if (chuteFraco) {
     return { status: "defesa-fraca", cantoChute, cantoGoleiro: cantoChute };
   }
@@ -261,11 +264,9 @@ function animarChute(resultado, posicaoX, forca, aoTerminar) {
     bolaEl.style.left = `${posicaoX}%`;
     sombraBolaEl.style.left = `${posicaoX}%`;
 
-    // Altura da bola no gol depende da força escolhida
     const alturaNoGol = 278 + Math.round((forca / 100) * 32);
 
     if (resultado.status === "fora-cima") {
-      // Bola sobe por cima do travessão!
       bolaEl.style.bottom = "378px";
       bolaEl.style.transform = "translateX(-50%) scale(0.38) rotate(540deg)";
       sombraBolaEl.style.bottom = "350px";
@@ -289,61 +290,56 @@ function animarChute(resultado, posicaoX, forca, aoTerminar) {
     }
 
     setTimeout(aoTerminar, 560);
-  }, 260);
+  }, 180);
 }
 
-// Ação principal (funciona tanto clicando no botão quanto apertando ESPAÇO)
-function executarAcaoCobranca() {
-  if (faseCobranca === "mira") {
-    iniciarForca();
-    return;
-  }
+// Dispara o chute ao soltar o ESPAÇO ou o botão
+function soltarEDispararChute() {
+  if (faseCobranca !== "forca") return;
 
-  if (faseCobranca === "forca") {
-    pararAnimacoesCobranca();
-    btnChutar.disabled = true;
+  pararAnimacoesCobranca();
+  btnChutar.disabled = true;
 
-    const resultado = avaliarChute(posMira, valorForca);
+  const resultado = avaliarChute(posMira, valorForca);
 
-    animarChute(resultado, posMira, valorForca, () => {
-      faseCobranca = "resultado";
-      btnChutar.classList.add("oculto");
-      miraEl.classList.add("oculto");
+  animarChute(resultado, posMira, valorForca, () => {
+    faseCobranca = "resultado";
+    btnChutar.classList.add("oculto");
+    miraEl.classList.add("oculto");
 
-      if (resultado.status === "gol") {
-        pontos++;
-        textoPontos.textContent = pontos;
-        caixaFeedback.classList.add("acerto");
-        tituloFeedback.textContent = "⚽ GOOOOOL!";
-        textoFeedback.textContent = `Chute perfeito com ${Math.round(valorForca)}% de força! No fundo da rede!`;
-      } else if (resultado.status === "defesa-fraca") {
-        caixaFeedback.classList.add("erro");
-        tituloFeedback.textContent = "🧤 CHUTE FRACO!";
-        textoFeedback.textContent = `Só ${Math.round(valorForca)}% de força — a bola foi devagar e o goleiro encaixou!`;
-      } else if (resultado.status === "defesa") {
-        caixaFeedback.classList.add("erro");
-        tituloFeedback.textContent = "🧤 DEFENDEU!";
-        textoFeedback.textContent = "O goleiro acertou o canto e fez uma grande defesa!";
-      } else if (resultado.status === "fora-cima") {
-        caixaFeedback.classList.add("erro");
-        tituloFeedback.textContent = "🚀 ISOLOU POR CIMA!";
-        textoFeedback.textContent = `Força no máximo (${Math.round(valorForca)}%)! A bola subiu demais e passou por cima do travessão!`;
-      } else {
-        caixaFeedback.classList.add("erro");
-        tituloFeedback.textContent = "❌ PRA FORA!";
-        textoFeedback.textContent = "A mira ficou fora da trave e a bola passou raspando!";
-      }
+    if (resultado.status === "gol") {
+      pontos++;
+      textoPontos.textContent = pontos;
+      caixaFeedback.classList.add("acerto");
+      tituloFeedback.textContent = "⚽ GOOOOOL!";
+      textoFeedback.textContent = `Chute perfeito com ${Math.round(valorForca)}% de força! No fundo da rede!`;
+    } else if (resultado.status === "defesa-fraca") {
+      caixaFeedback.classList.add("erro");
+      tituloFeedback.textContent = "🧤 CHUTE FRACO!";
+      textoFeedback.textContent = `Só ${Math.round(valorForca)}% de força — a bola foi devagar e o goleiro encaixou!`;
+    } else if (resultado.status === "defesa") {
+      caixaFeedback.classList.add("erro");
+      tituloFeedback.textContent = "🧤 DEFENDEU!";
+      textoFeedback.textContent = "O goleiro acertou o canto e fez uma grande defesa!";
+    } else if (resultado.status === "fora-cima") {
+      caixaFeedback.classList.add("erro");
+      tituloFeedback.textContent = "🚀 ISOLOU POR CIMA!";
+      textoFeedback.textContent = `Força no máximo (${Math.round(valorForca)}%)! A bola subiu demais e passou por cima do travessão!`;
+    } else {
+      caixaFeedback.classList.add("erro");
+      tituloFeedback.textContent = "❌ PRA FORA!";
+      textoFeedback.textContent = "A mira ficou fora da trave e a bola passou raspando!";
+    }
 
-      caixaFeedback.classList.remove("oculto");
-      dicaRapida.innerHTML = "Aperte <kbd>ESPAÇO</kbd> ou clique abaixo para continuar:";
-      btnProxima.textContent =
-        rodadaAtual < TOTAL_COBRANCAS - 1
-          ? "PRÓXIMA COBRANÇA (ESPAÇO) ➡️"
-          : "VER RESULTADO (ESPAÇO) 🏆";
-      btnProxima.classList.remove("oculto");
-      notificarAlturaPortal();
-    });
-  }
+    caixaFeedback.classList.remove("oculto");
+    dicaRapida.innerHTML = "Aperte <kbd>ESPAÇO</kbd> ou clique abaixo para continuar:";
+    btnProxima.textContent =
+      rodadaAtual < TOTAL_COBRANCAS - 1
+        ? "PRÓXIMA COBRANÇA (ESPAÇO) ➡️"
+        : "VER RESULTADO (ESPAÇO) 🏆";
+    btnProxima.classList.remove("oculto");
+    notificarAlturaPortal();
+  });
 }
 
 function avancarRodada() {
@@ -356,14 +352,27 @@ function avancarRodada() {
   }
 }
 
-btnChutar.addEventListener("click", executarAcaoCobranca);
+// Suporte a segurar/soltar o botão com mouse ou toque no celular
+btnChutar.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  if (faseCobranca === "mira") {
+    comecarCarregarForca();
+  }
+});
+
+window.addEventListener("pointerup", () => {
+  if (faseCobranca === "forca") {
+    soltarEDispararChute();
+  }
+});
+
 btnProxima.addEventListener("click", avancarRodada);
 
-// Tecla ESPAÇO controla o jogo inteiro!
+// Tecla ESPAÇO: segura para carregar força, solta para chutar!
 window.addEventListener("keydown", (event) => {
   if (event.code === "Space" || event.key === " ") {
-    // Evita que a página role para baixo ao apertar espaço
     event.preventDefault();
+    if (event.repeat) return; // Ignora repetição automática do teclado ao segurar
 
     if (!telaInicio.classList.contains("oculto")) {
       comecarPartida();
@@ -371,8 +380,8 @@ window.addEventListener("keydown", (event) => {
     }
 
     if (!telaJogo.classList.contains("oculto")) {
-      if (faseCobranca === "mira" || faseCobranca === "forca") {
-        executarAcaoCobranca();
+      if (faseCobranca === "mira") {
+        comecarCarregarForca();
       } else if (faseCobranca === "resultado") {
         avancarRodada();
       }
@@ -381,6 +390,15 @@ window.addEventListener("keydown", (event) => {
 
     if (!telaFim.classList.contains("oculto")) {
       comecarPartida();
+    }
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  if (event.code === "Space" || event.key === " ") {
+    event.preventDefault();
+    if (!telaJogo.classList.contains("oculto") && faseCobranca === "forca") {
+      soltarEDispararChute();
     }
   }
 });
@@ -427,7 +445,7 @@ function finalizarJogo(acabouTempo) {
     mensagemFinal.textContent = "Bom jogo! Você mandou bem nas cobranças.";
   } else {
     trofeuFinal.textContent = "⚽";
-    mensagemFinal.textContent = "Treine o tempo do ESPAÇO na barra de força para fazer mais gols!";
+    mensagemFinal.textContent = "Treine segurar e soltar o ESPAÇO no tempo certo para fazer mais gols!";
   }
 
   const tempoTotalMs = Date.now() - tempoInicioPartida;
@@ -436,39 +454,3 @@ function finalizarJogo(acabouTempo) {
     {
       type: "vrgame:finish",
       score: pontos,
-      maxScore: TOTAL_COBRANCAS,
-      timeMs: tempoTotalMs,
-      detail: { jogo: "chute-programado" }
-    },
-    "*"
-  );
-
-  notificarAlturaPortal();
-}
-
-btnIniciar.addEventListener("click", comecarPartida);
-btnReiniciar.addEventListener("click", comecarPartida);
-
-window.addEventListener("message", (event) => {
-  const dados = event.data;
-  if (!dados || typeof dados !== "object") return;
-
-  if (dados.type === "vrgame:theme") {
-    aplicarTema(dados.theme);
-  }
-
-  if (dados.type === "vrgame:fullscreen") {
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    } else {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
-  }
-});
-
-window.addEventListener("resize", notificarAlturaPortal);
-
-window.addEventListener("load", () => {
-  window.parent.postMessage({ type: "vrgame:ready" }, "*");
-  notificarAlturaPortal();
-});
