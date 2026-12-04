@@ -126,11 +126,11 @@ body {
 /* Cenário do estádio à noite */
 .estadio {
   position: relative;
-  height: 170px;
+  height: 210px;
   border-radius: 10px;
   overflow: hidden;
   border: 2px solid var(--borda);
-  background: linear-gradient(to bottom, var(--ceu-estadio) 0%, var(--ceu-estadio) 58%, var(--gramado) 58%, #166534 100%);
+  background: linear-gradient(to bottom, var(--ceu-estadio) 0%, var(--ceu-estadio) 48%, var(--gramado) 48%, #166534 100%);
 }
 
 /* Refletores do estádio */
@@ -141,7 +141,7 @@ body {
   height: 16px;
   background-color: #fef08a;
   border-radius: 4px;
-  box-shadow: 0 0 24px 8px rgba(254, 240, 138, 0.55);
+  box-shadow: 0 0 28px 10px rgba(254, 240, 138, 0.55);
 }
 
 .refletor-esq {
@@ -156,10 +156,10 @@ body {
 
 .arquibancada {
   position: absolute;
-  top: 42%;
+  top: 34%;
   left: 0;
   right: 0;
-  height: 16%;
+  height: 14%;
   background: repeating-linear-gradient(
     90deg,
     #334155 0px,
@@ -167,48 +167,163 @@ body {
     #475569 12px,
     #475569 24px
   );
-  opacity: 0.7;
+  opacity: 0.75;
 }
 
-/* Trave, goleiro, barreira e bola */
-.trave {
+.linha-area {
   position: absolute;
-  top: 34%;
+  top: 48%;
   left: 50%;
   transform: translateX(-50%);
-  width: 210px;
+  width: 320px;
   height: 62px;
-  border: 4px solid #ffffff;
-  border-bottom: none;
-  background-color: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top: none;
 }
 
+/* Trave e rede */
+.trave {
+  position: absolute;
+  top: 23%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 230px;
+  height: 68px;
+  border: 4px solid #ffffff;
+  border-bottom: none;
+  background-color: rgba(255, 255, 255, 0.14);
+  z-index: 2;
+}
+
+.rede {
+  width: 100%;
+  height: 100%;
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.2) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.2) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+/* Desenho dos bonecos (Goleiro, Barreira e Cobrador) */
+.boneco-cabeca {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background-color: #fde68a;
+  border: 1.5px solid #0f172a;
+  margin: 0 auto;
+}
+
+.boneco-corpo {
+  width: 16px;
+  height: 17px;
+  border-radius: 4px 4px 2px 2px;
+  border: 1.5px solid #0f172a;
+  margin: 1px auto 0;
+}
+
+.boneco-pernas {
+  width: 12px;
+  height: 12px;
+  margin: 0 auto;
+  border-left: 3.5px solid #0f172a;
+  border-right: 3.5px solid #0f172a;
+}
+
+/* Goleiro */
 .goleiro {
   position: absolute;
   bottom: 2px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 1.7rem;
-  transition: transform 0.45s ease, left 0.45s ease;
+  width: 34px;
+  transition: left 0.45s ease, transform 0.45s ease;
+  z-index: 3;
 }
 
+.goleiro-camisa {
+  background-color: #f97316;
+}
+
+.goleiro-luva {
+  position: absolute;
+  top: 13px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #a3e635;
+  border: 1px solid #0f172a;
+}
+
+.luva-esq {
+  left: 2px;
+}
+
+.luva-dir {
+  right: 2px;
+}
+
+/* Animação de salto do goleiro */
+.goleiro.pulando-esq {
+  transform: translateX(-50%) rotate(-55deg) translateY(-8px);
+}
+
+.goleiro.pulando-dir {
+  transform: translateX(-50%) rotate(55deg) translateY(-8px);
+}
+
+/* Barreira */
 .barreira {
   position: absolute;
-  top: 58%;
+  top: 47%;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 1.2rem;
-  letter-spacing: 2px;
-  transition: transform 0.4s ease, left 0.4s ease;
+  display: flex;
+  gap: 3px;
+  transition: left 0.4s ease, transform 0.35s ease;
+  z-index: 4;
 }
 
+.defesa-camisa {
+  background-color: #ef4444;
+}
+
+.barreira.pulando {
+  transform: translateX(-50%) translateY(-14px);
+}
+
+/* Cobrador da falta */
+.cobrador {
+  position: absolute;
+  bottom: 8px;
+  left: 38%;
+  transform: translateX(-50%);
+  transition: left 0.35s ease-in, bottom 0.35s ease-in, transform 0.2s ease;
+  z-index: 6;
+}
+
+.ataque-camisa {
+  background-color: #38bdf8;
+}
+
+.cobrador.chutando {
+  transform: translateX(-50%) rotate(15deg) scale(1.06);
+}
+
+/* Bola de futebol */
 .bola {
   position: absolute;
-  bottom: 10px;
+  bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 1.5rem;
-  transition: all 0.55s ease-out;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 55%, #94a3b8 100%);
+  border: 2px solid #0f172a;
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.5);
+  transition: left 0.55s ease-out, bottom 0.55s ease-out, transform 0.55s ease-out;
+  z-index: 5;
 }
 
 /* Quadro da pista lógica */
@@ -349,6 +464,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .goleiro,
   .barreira,
+  .cobrador,
   .bola,
   .btn-opcao {
     transition: none !important;
