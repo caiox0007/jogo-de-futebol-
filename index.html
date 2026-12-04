@@ -23,9 +23,9 @@
 
     <!-- Tela inicial do jogo -->
     <section id="tela-inicio" class="cartao tela-ativa">
-      <h2>Monte o algoritmo do gol!</h2>
-      <p>Na programação, um <strong>algoritmo</strong> é uma sequência de passos para resolver um problema.</p>
-      <p>Leia a pista sobre o goleiro e a barreira em cada falta e escolha os <strong>3 comandos</strong> certos para marcar o gol antes de o tempo acabar!</p>
+      <h2>Hora da cobrança de falta!</h2>
+      <p>Escolha o lado, a altura e o tipo de chute para tentar vencer o goleiro e a barreira.</p>
+      <p>Você tem <strong>8 cobranças</strong> e <strong>3 minutos</strong> para marcar o máximo de gols possível!</p>
       <button type="button" id="btn-iniciar" class="btn-principal">Começar partida</button>
     </section>
 
@@ -80,42 +80,37 @@
         <div class="bola" id="bola" title="Bola"></div>
       </div>
 
-      <!-- Pista lógica (condicional SE... ENTÃO...) -->
-      <div class="quadro-pista">
-        <span class="etiqueta-pista">ANÁLISE DA JOGADA (SE / ENTÃO):</span>
-        <p id="texto-pista">Carregando jogada...</p>
-      </div>
-
-      <!-- Painel de montagem do algoritmo em 3 passos -->
+      <!-- Painel de escolha do chute -->
       <div class="painel-comandos">
         <div class="grupo-comando">
-          <span class="passo-titulo">1. Direção:</span>
+          <span class="passo-titulo">1. Escolha o canto:</span>
           <div class="opcoes-linha" data-grupo="direcao">
             <button type="button" class="btn-opcao" data-valor="esquerda">⬅️ Esquerda</button>
+            <button type="button" class="btn-opcao" data-valor="meio">⬆️ Meio</button>
             <button type="button" class="btn-opcao" data-valor="direita">➡️ Direita</button>
           </div>
         </div>
 
         <div class="grupo-comando">
           <span class="passo-titulo">2. Altura:</span>
-          <div class="opcoes-linha" data-grupo="altura">
-            <button type="button" class="btn-opcao" data-valor="cima">⬆️ Por cima</button>
-            <button type="button" class="btn-opcao" data-valor="baixo">⬇️ Por baixo</button>
+          <div class="opcoes-linha opcoes-duas" data-grupo="altura">
+            <button type="button" class="btn-opcao" data-valor="cima">⬆️ No ângulo</button>
+            <button type="button" class="btn-opcao" data-valor="baixo">⬇️ Rasteiro</button>
           </div>
         </div>
 
         <div class="grupo-comando">
           <span class="passo-titulo">3. Tipo de chute:</span>
-          <div class="opcoes-linha" data-grupo="efeito">
+          <div class="opcoes-linha opcoes-duas" data-grupo="efeito">
             <button type="button" class="btn-opcao" data-valor="chapada">🎯 Chapada</button>
             <button type="button" class="btn-opcao" data-valor="trivela">🌀 Trivela</button>
           </div>
         </div>
       </div>
 
-      <!-- Resumo do algoritmo montado -->
+      <!-- Resumo do comando do chute -->
       <div class="algoritmo-atual" id="algoritmo-atual">
-        Seu algoritmo: selecione os 3 comandos acima.
+        Comandos do chute: escolha o canto, a altura e o efeito acima.
       </div>
 
       <!-- Área de feedback após o chute -->
@@ -126,7 +121,7 @@
 
       <!-- Botões de ação -->
       <div class="acoes-rodada">
-        <button type="button" id="btn-chutar" class="btn-principal" disabled>Executar Chute</button>
+        <button type="button" id="btn-chutar" class="btn-principal" disabled>Chutar para o Gol!</button>
         <button type="button" id="btn-proxima" class="btn-principal oculto">Próxima Cobrança</button>
       </div>
     </section>
