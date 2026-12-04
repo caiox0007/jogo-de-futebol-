@@ -24,14 +24,14 @@
     <!-- Tela inicial do jogo -->
     <section id="tela-inicio" class="cartao tela-ativa">
       <h2>Mano a mano contra o goleiro!</h2>
-      <p>Escolha o canto, a altura e o efeito do chute e tente vencer o goleiro na cobrança de falta.</p>
-      <p>Você tem <strong>8 cobranças</strong> e <strong>3 minutos</strong> para fazer o máximo de gols!</p>
+      <p>A mira vai correr de um lado para o outro na frente do gol. Aperte <strong>CHUTAR!</strong> no momento certo!</p>
+      <p>Cuidado: se apertar quando a mira estiver fora das traves, a bola vai <strong>para fora</strong>!</p>
       <button type="button" id="btn-iniciar" class="btn-principal">Entrar em campo</button>
     </section>
 
     <!-- Tela principal de jogo -->
     <section id="tela-jogo" class="cartao oculto">
-      <!-- Cenário grande do estádio à noite (Mano a Mano) -->
+      <!-- Câmera bem de perto nas costas do batedor -->
       <div class="estadio" id="estadio">
         <div class="refletor refletor-esq"></div>
         <div class="refletor refletor-dir"></div>
@@ -40,10 +40,9 @@
         <div class="arquibancada"></div>
         <div class="linha-fundo"></div>
         <div class="linha-area"></div>
-        <div class="marca-penalti"></div>
 
-        <!-- Trave grande e goleiro -->
-        <div class="trave">
+        <!-- Trave grande de perto -->
+        <div class="trave" id="trave">
           <div class="rede"></div>
           <div class="goleiro" id="goleiro" title="Goleiro">
             <div class="boneco-cabeca"></div>
@@ -54,26 +53,13 @@
           </div>
         </div>
 
-        <!-- Barreira de defensores -->
-        <div class="barreira" id="barreira" title="Barreira">
-          <div class="defensor">
-            <div class="boneco-cabeca"></div>
-            <div class="boneco-corpo defesa-camisa"></div>
-            <div class="boneco-pernas"></div>
-          </div>
-          <div class="defensor">
-            <div class="boneco-cabeca"></div>
-            <div class="boneco-corpo defesa-camisa"></div>
-            <div class="boneco-pernas"></div>
-          </div>
-          <div class="defensor">
-            <div class="boneco-cabeca"></div>
-            <div class="boneco-corpo defesa-camisa"></div>
-            <div class="boneco-pernas"></div>
-          </div>
-        </div>
+        <!-- Mira que corre de um lado para o outro (inclusive para fora) -->
+        <div class="mira-alvo" id="mira-alvo" title="Mira do chute"></div>
 
-        <!-- Jogador cobrador em destaque embaixo -->
+        <!-- Bola bem grande em primeiro plano -->
+        <div class="bola" id="bola" title="Bola"></div>
+
+        <!-- Cobrador gigante bem de perto na câmera -->
         <div class="cobrador" id="cobrador" title="Cobrador">
           <div class="boneco-cabeca"></div>
           <div class="boneco-corpo ataque-camisa">
@@ -82,8 +68,32 @@
           <div class="boneco-pernas"></div>
         </div>
 
-        <!-- Bola de futebol -->
-        <div class="bola" id="bola" title="Bola"></div>
-
-        <!-- Aviso rápido de Gol ou Defesa por cima do campo -->
+        <!-- Aviso de Gol, Defesa ou Fora -->
         <div id="caixa-feedback" class="feedback-overlay oculto" role="status" aria-live="polite">
+          <strong id="titulo-feedback"></strong>
+          <p id="texto-feedback"></p>
+        </div>
+      </div>
+
+      <!-- Apenas 1 botão gigante embaixo -->
+      <div class="painel-inferior">
+        <div class="dica-rapida" id="dica-rapida">
+          Observe a mira 🎯 e clique no botão na hora certa!
+        </div>
+        <button type="button" id="btn-chutar" class="btn-principal btn-gigante">⚽ CHUTAR!</button>
+        <button type="button" id="btn-proxima" class="btn-principal btn-gigante oculto">PRÓXIMA COBRANÇA ➡️</button>
+      </div>
+    </section>
+
+    <!-- Tela final -->
+    <section id="tela-fim" class="cartao oculto">
+      <h2 id="titulo-fim">Fim de jogo!</h2>
+      <p class="placar-final">Você marcou <strong id="resultado-gols">0</strong> de <strong>8</strong> gols.</p>
+      <p id="mensagem-final" class="mensagem-final"></p>
+      <button type="button" id="btn-reiniciar" class="btn-principal">Jogar novamente</button>
+    </section>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>

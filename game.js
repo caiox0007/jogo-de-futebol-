@@ -1,6 +1,6 @@
 const TOTAL_COBRANCAS = 8;
 
-// Variáveis de estado do jogo
+// Variáveis de estado
 let rodadaAtual = 0;
 let pontos = 0;
 let tempoRestante = 180;
@@ -8,11 +8,11 @@ let cronometroId = null;
 let tempoInicioPartida = 0;
 let jogoFinalizado = false;
 
-let escolhaAtual = {
-  direcao: null,
-  altura: null,
-  efeito: null
-};
+// Controle da mira que anda sozinha
+let posMira = 50; // vai de 8% (fora esq) até 92% (fora dir)
+let direcaoMira = 1;
+let animacaoMiraId = null;
+let miraAtiva = false;
 
 // Elementos da tela
 const telaInicio = document.getElementById("tela-inicio");
@@ -22,12 +22,12 @@ const telaFim = document.getElementById("tela-fim");
 const textoRodada = document.getElementById("texto-rodada");
 const textoPontos = document.getElementById("texto-pontos");
 const textoTempo = document.getElementById("texto-tempo");
-const algoritmoAtualEl = document.getElementById("algoritmo-atual");
+const dicaRapida = document.getElementById("dica-rapida");
 
 const goleiroEl = document.getElementById("goleiro");
-const barreiraEl = document.getElementById("barreira");
 const cobradorEl = document.getElementById("cobrador");
 const bolaEl = document.getElementById("bola");
+const miraEl = document.getElementById("mira-alvo");
 
 const caixaFeedback = document.getElementById("caixa-feedback");
 const tituloFeedback = document.getElementById("titulo-feedback");
@@ -38,7 +38,6 @@ const btnChutar = document.getElementById("btn-chutar");
 const btnProxima = document.getElementById("btn-proxima");
 const btnReiniciar = document.getElementById("btn-reiniciar");
 const btnTema = document.getElementById("btn-tema");
-const botoesOpcao = document.querySelectorAll(".btn-opcao");
 
 function notificarAlturaPortal() {
   const altura = document.documentElement.scrollHeight;
@@ -77,161 +76,180 @@ function iniciarCronometro() {
   }, 1000);
 }
 
-// Reseta as posições no campo grande
+// Faz a mira correr de um lado para o outro na frente do gol
+function moverMira() {
+  if (!miraAtiva) return;
+
+  // A velocidade sobe levemente conforme os chutes passam
+  const velocidade = 1.15 + rodadaAtual * 0.12;
+  posMira += direcaoMira * velocidade;
+
+  if (posMira >= 92) {
+    posMira = 92;
+    direcaoMira = -1;
+  } else if (posMira <= 8) {
+    posMira = 8;
+    direcaoMira = 1;
+  }
+
+  miraEl.style.left = `${posMira}%`;
+  animacaoMiraId = requestAnimationFrame(moverMira);
+}
+
+function iniciarMira() {
+  cancelAnimationFrame(animacaoMiraId);
+  posMira = 50;
+  direcaoMira = Math.random() > 0.5 ? 1 : -1;
+  miraAtiva = true;
+  miraEl.classList.remove("oculto");
+  moverMira();
+}
+
+function pararMira() {
+  miraAtiva = false;
+  cancelAnimationFrame(animacaoMiraId);
+}
+
 function resetarCenario() {
-  bolaEl.style.bottom = "24px";
+  bolaEl.style.bottom = "34px";
   bolaEl.style.left = "50%";
   bolaEl.style.transform = "translateX(-50%) scale(1)";
 
-  cobradorEl.style.left = "36%";
-  cobradorEl.style.bottom = "14px";
+  cobradorEl.style.left = "34%";
+  cobradorEl.style.bottom = "8px";
   cobradorEl.classList.remove("chutando");
 
   goleiroEl.style.left = "50%";
   goleiroEl.style.bottom = "2px";
   goleiroEl.classList.remove("pulando-esq", "pulando-dir", "pulando-meio");
-
-  const posicoesBarreira = ["44%", "56%", "46%", "54%", "42%", "58%", "45%", "55%"];
-  barreiraEl.style.left = posicoesBarreira[rodadaAtual % posicoesBarreira.length];
-  barreiraEl.classList.remove("pulando");
 }
 
 function carregarRodada() {
-  escolhaAtual = { direcao: null, altura: null, efeito: null };
-
   textoRodada.textContent = `${rodadaAtual + 1}/${TOTAL_COBRANCAS}`;
   textoPontos.textContent = pontos;
-  algoritmoAtualEl.textContent = "Escolha canto, altura e chute";
-
-  botoesOpcao.forEach((btn) => {
-    btn.classList.remove("selecionado");
-    btn.disabled = false;
-  });
+  dicaRapida.textContent = "Observe a mira 🎯 e clique em CHUTAR na hora certa!";
 
   caixaFeedback.classList.add("oculto");
   caixaFeedback.classList.remove("acerto", "erro");
-  btnChutar.disabled = true;
+
+  btnChutar.disabled = false;
   btnChutar.classList.remove("oculto");
   btnProxima.classList.add("oculto");
 
   resetarCenario();
+  iniciarMira();
   notificarAlturaPortal();
 }
 
-function atualizarResumoChute() {
-  const d = escolhaAtual.direcao ? escolhaAtual.direcao.toUpperCase() : "---";
-  const a = escolhaAtual.altura ? escolhaAtual.altura.toUpperCase() : "---";
-  const e = escolhaAtual.efeito ? escolhaAtual.efeito.toUpperCase() : "---";
+// Verifica onde a mira parou: fora do gol, gol ou defesa
+function avaliarChute(posicaoX) {
+  // O gol ocupa aproximadamente de 18% até 82% da largura da tela
+  const foiFora = posicaoX < 18 || posicaoX > 82;
 
-  algoritmoAtualEl.textContent = `${d} | ${a} | ${e}`;
+  // Define em qual região do gol o jogador mirou
+  let cantoChute = "meio";
+  if (posicaoX < 41) cantoChute = "esquerda";
+  else if (posicaoX > 59) cantoChute = "direita";
 
-  const completo = escolhaAtual.direcao && escolhaAtual.altura && escolhaAtual.efeito;
-  btnChutar.disabled = !completo;
-}
+  // Goleiro escolhe um canto para pular
+  const cantos = ["esquerda", "meio", "direita"];
+  const cantoGoleiro = cantos[Math.floor(Math.random() * cantos.length)];
 
-botoesOpcao.forEach((botao) => {
-  botao.addEventListener("click", () => {
-    const grupo = botao.parentElement.dataset.grupo;
-    const valor = botao.dataset.valor;
+  if (foiFora) {
+    return {
+      status: "fora",
+      cantoChute,
+      cantoGoleiro
+    };
+  }
 
-    botao.parentElement.querySelectorAll(".btn-opcao").forEach((b) => {
-      b.classList.remove("selecionado");
-    });
-
-    botao.classList.add("selecionado");
-    escolhaAtual[grupo] = valor;
-    atualizarResumoChute();
-  });
-});
-
-function simularChute() {
-  const lados = ["esquerda", "meio", "direita"];
-  const alturas = ["cima", "baixo"];
-
-  const ladoGoleiro = lados[Math.floor(Math.random() * lados.length)];
-  const alturaGoleiro = alturas[Math.floor(Math.random() * alturas.length)];
-
-  let defendeu = false;
-  if (ladoGoleiro === escolhaAtual.direcao && alturaGoleiro === escolhaAtual.altura) {
-    defendeu = true;
-  } else if (escolhaAtual.direcao === "meio" && ladoGoleiro === "meio") {
-    defendeu = true;
+  if (cantoChute === cantoGoleiro) {
+    return {
+      status: "defesa",
+      cantoChute,
+      cantoGoleiro
+    };
   }
 
   return {
-    foiGol: !defendeu,
-    ladoGoleiro,
-    alturaGoleiro
+    status: "gol",
+    cantoChute,
+    cantoGoleiro
   };
 }
 
-// Animação no campo grande
-function animarJogada(resultado, aoTerminarAnimacao) {
-  // 1. Cobrador corre até a bola
-  cobradorEl.style.left = "46%";
-  cobradorEl.style.bottom = "20px";
+function animarChute(resultado, posicaoX, aoTerminar) {
+  // 1. Cobrador dá o passo e chuta
+  cobradorEl.style.left = "43%";
+  cobradorEl.style.bottom = "16px";
 
   setTimeout(() => {
     cobradorEl.classList.add("chutando");
 
-    if (Math.random() > 0.45) {
-      barreiraEl.classList.add("pulando");
-    }
-
     // 2. Goleiro salta
-    if (resultado.ladoGoleiro === "esquerda") {
-      goleiroEl.style.left = "20%";
+    if (resultado.cantoGoleiro === "esquerda") {
+      goleiroEl.style.left = "18%";
       goleiroEl.classList.add("pulando-esq");
-    } else if (resultado.ladoGoleiro === "direita") {
-      goleiroEl.style.left = "80%";
+    } else if (resultado.cantoGoleiro === "direita") {
+      goleiroEl.style.left = "82%";
       goleiroEl.classList.add("pulando-dir");
     } else {
       goleiroEl.style.left = "50%";
       goleiroEl.classList.add("pulando-meio");
     }
 
-    if (resultado.alturaGoleiro === "cima") {
-      goleiroEl.style.bottom = "22px";
+    // 3. Bola vai exatamente para a direção onde a mira parou
+    bolaEl.style.left = `${posicaoX}%`;
+
+    if (resultado.status === "fora") {
+      // Bola passa direto pela linha de fundo para fora
+      bolaEl.style.bottom = "345px";
+      bolaEl.style.transform = "translateX(-50%) scale(0.45)";
+    } else if (resultado.status === "defesa") {
+      // Bola para na altura do goleiro
+      bolaEl.style.bottom = "268px";
+      bolaEl.style.transform = "translateX(-50%) scale(0.58)";
+    } else {
+      // GOOOL no fundo da rede!
+      bolaEl.style.bottom = "292px";
+      bolaEl.style.transform = "translateX(-50%) scale(0.55)";
     }
 
-    // 3. Bola vai para o gol
-    let destinoX = "50%";
-    if (escolhaAtual.direcao === "esquerda") destinoX = "33%";
-    if (escolhaAtual.direcao === "direita") destinoX = "67%";
-
-    const destinoY = escolhaAtual.altura === "cima" ? "232px" : "188px";
-
-    bolaEl.style.left = destinoX;
-    bolaEl.style.bottom = resultado.foiGol ? destinoY : "195px";
-    bolaEl.style.transform = "translateX(-50%) scale(0.65)";
-
-    setTimeout(aoTerminarAnimacao, 580);
-  }, 320);
+    setTimeout(aoTerminar, 560);
+  }, 260);
 }
 
 btnChutar.addEventListener("click", () => {
-  botoesOpcao.forEach((btn) => (btn.disabled = true));
+  if (!miraAtiva) return;
+
+  pararMira();
   btnChutar.disabled = true;
 
-  const resultado = simularChute();
+  const resultado = avaliarChute(posMira);
 
-  animarJogada(resultado, () => {
+  animarChute(resultado, posMira, () => {
     btnChutar.classList.add("oculto");
+    miraEl.classList.add("oculto");
 
-    if (resultado.foiGol) {
+    if (resultado.status === "gol") {
       pontos++;
       textoPontos.textContent = pontos;
       caixaFeedback.classList.add("acerto");
       tituloFeedback.textContent = "⚽ GOOOOOL!";
-      textoFeedback.textContent = `Chute de ${escolhaAtual.efeito}! O goleiro pulou para ${resultado.ladoGoleiro} e a bola entrou!`;
-    } else {
+      textoFeedback.textContent = "Na gaveta! Você deslocou o goleiro e mandou para a rede!";
+    } else if (resultado.status === "defesa") {
       caixaFeedback.classList.add("erro");
       tituloFeedback.textContent = "🧤 DEFENDEU!";
-      textoFeedback.textContent = `O goleiro acertou o canto (${resultado.ladoGoleiro}) e pegou!`;
+      textoFeedback.textContent = "O goleiro acertou o canto e espalmou!";
+    } else {
+      caixaFeedback.classList.add("erro");
+      tituloFeedback.textContent = "❌ PRA FORA!";
+      textoFeedback.textContent = "Você apertou com a mira fora da trave e a bola passou raspando!";
     }
 
     caixaFeedback.classList.remove("oculto");
-    btnProxima.textContent = rodadaAtual < TOTAL_COBRANCAS - 1 ? "PRÓXIMO ➡️" : "RESULTADO 🏆";
+    dicaRapida.textContent = "Clique abaixo para continuar:";
+    btnProxima.textContent = rodadaAtual < TOTAL_COBRANCAS - 1 ? "PRÓXIMA COBRANÇA ➡️" : "VER RESULTADO 🏆";
     btnProxima.classList.remove("oculto");
     notificarAlturaPortal();
   });
@@ -266,6 +284,7 @@ function finalizarJogo(acabouTempo) {
   if (jogoFinalizado) return;
   jogoFinalizado = true;
   clearInterval(cronometroId);
+  pararMira();
 
   telaJogo.classList.add("oculto");
   telaFim.classList.remove("oculto");
@@ -278,11 +297,11 @@ function finalizarJogo(acabouTempo) {
   resultadoGols.textContent = pontos;
 
   if (pontos >= 6) {
-    mensagemFinal.textContent = "Artilheiro! Você tirou o goleiro da jogada quase todas as vezes!";
+    mensagemFinal.textContent = "Artilheiro nato! Mira afiada nas cobranças!";
   } else if (pontos >= 3) {
-    mensagemFinal.textContent = "Bom jogo! Você mandou bem nas cobranças de falta.";
+    mensagemFinal.textContent = "Bom jogo! Você mandou bem nas cobranças.";
   } else {
-    mensagemFinal.textContent = "O goleiro estava inspirado hoje! Tente de novo e mude os cantos.";
+    mensagemFinal.textContent = "Calibre a mira e tente de novo para fazer mais gols!";
   }
 
   const tempoTotalMs = Date.now() - tempoInicioPartida;
