@@ -8,37 +8,41 @@
 </head>
 <body>
   <main class="container" id="app">
-    <!-- Cabeçalho com placar, rodada e tempo -->
+    <!-- Cabeçalho compacto -->
     <header class="cabecalho">
       <div class="titulo-area">
         <h1>Chute Programado</h1>
-        <button type="button" id="btn-tema" class="btn-topo" aria-label="Alternar tema claro ou escuro">Tema</button>
-      </div>
-      <div class="status-bar" aria-live="polite">
-        <span class="badge">Cobrança: <strong id="texto-rodada">1/8</strong></span>
-        <span class="badge">Gols: <strong id="texto-pontos">0</strong></span>
-        <span class="badge">Tempo: <strong id="texto-tempo">03:00</strong></span>
+        <div class="status-bar" aria-live="polite">
+          <span class="badge">Chute: <strong id="texto-rodada">1/8</strong></span>
+          <span class="badge">Gols: <strong id="texto-pontos">0</strong></span>
+          <span class="badge">Tempo: <strong id="texto-tempo">03:00</strong></span>
+          <button type="button" id="btn-tema" class="btn-topo" aria-label="Alternar tema">Tema</button>
+        </div>
       </div>
     </header>
 
     <!-- Tela inicial do jogo -->
     <section id="tela-inicio" class="cartao tela-ativa">
-      <h2>Hora da cobrança de falta!</h2>
-      <p>Escolha o lado, a altura e o tipo de chute para tentar vencer o goleiro e a barreira.</p>
-      <p>Você tem <strong>8 cobranças</strong> e <strong>3 minutos</strong> para marcar o máximo de gols possível!</p>
-      <button type="button" id="btn-iniciar" class="btn-principal">Começar partida</button>
+      <h2>Mano a mano contra o goleiro!</h2>
+      <p>Escolha o canto, a altura e o efeito do chute e tente vencer o goleiro na cobrança de falta.</p>
+      <p>Você tem <strong>8 cobranças</strong> e <strong>3 minutos</strong> para fazer o máximo de gols!</p>
+      <button type="button" id="btn-iniciar" class="btn-principal">Entrar em campo</button>
     </section>
 
     <!-- Tela principal de jogo -->
     <section id="tela-jogo" class="cartao oculto">
-      <!-- Cenário do estádio à noite com refletores -->
+      <!-- Cenário grande do estádio à noite (Mano a Mano) -->
       <div class="estadio" id="estadio">
         <div class="refletor refletor-esq"></div>
         <div class="refletor refletor-dir"></div>
+        <div class="feixe-luz feixe-esq"></div>
+        <div class="feixe-luz feixe-dir"></div>
         <div class="arquibancada"></div>
+        <div class="linha-fundo"></div>
         <div class="linha-area"></div>
+        <div class="marca-penalti"></div>
 
-        <!-- Trave e goleiro -->
+        <!-- Trave grande e goleiro -->
         <div class="trave">
           <div class="rede"></div>
           <div class="goleiro" id="goleiro" title="Goleiro">
@@ -69,72 +73,17 @@
           </div>
         </div>
 
-        <!-- Jogador cobrador -->
+        <!-- Jogador cobrador em destaque embaixo -->
         <div class="cobrador" id="cobrador" title="Cobrador">
           <div class="boneco-cabeca"></div>
-          <div class="boneco-corpo ataque-camisa"></div>
+          <div class="boneco-corpo ataque-camisa">
+            <span class="numero-camisa">10</span>
+          </div>
           <div class="boneco-pernas"></div>
         </div>
 
-        <!-- Bola -->
+        <!-- Bola de futebol -->
         <div class="bola" id="bola" title="Bola"></div>
-      </div>
 
-      <!-- Painel de escolha do chute -->
-      <div class="painel-comandos">
-        <div class="grupo-comando">
-          <span class="passo-titulo">1. Escolha o canto:</span>
-          <div class="opcoes-linha" data-grupo="direcao">
-            <button type="button" class="btn-opcao" data-valor="esquerda">⬅️ Esquerda</button>
-            <button type="button" class="btn-opcao" data-valor="meio">⬆️ Meio</button>
-            <button type="button" class="btn-opcao" data-valor="direita">➡️ Direita</button>
-          </div>
-        </div>
-
-        <div class="grupo-comando">
-          <span class="passo-titulo">2. Altura:</span>
-          <div class="opcoes-linha opcoes-duas" data-grupo="altura">
-            <button type="button" class="btn-opcao" data-valor="cima">⬆️ No ângulo</button>
-            <button type="button" class="btn-opcao" data-valor="baixo">⬇️ Rasteiro</button>
-          </div>
-        </div>
-
-        <div class="grupo-comando">
-          <span class="passo-titulo">3. Tipo de chute:</span>
-          <div class="opcoes-linha opcoes-duas" data-grupo="efeito">
-            <button type="button" class="btn-opcao" data-valor="chapada">🎯 Chapada</button>
-            <button type="button" class="btn-opcao" data-valor="trivela">🌀 Trivela</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Resumo do comando do chute -->
-      <div class="algoritmo-atual" id="algoritmo-atual">
-        Comandos do chute: escolha o canto, a altura e o efeito acima.
-      </div>
-
-      <!-- Área de feedback após o chute -->
-      <div id="caixa-feedback" class="feedback oculto" role="status" aria-live="polite">
-        <strong id="titulo-feedback"></strong>
-        <p id="texto-feedback"></p>
-      </div>
-
-      <!-- Botões de ação -->
-      <div class="acoes-rodada">
-        <button type="button" id="btn-chutar" class="btn-principal" disabled>Chutar para o Gol!</button>
-        <button type="button" id="btn-proxima" class="btn-principal oculto">Próxima Cobrança</button>
-      </div>
-    </section>
-
-    <!-- Tela final -->
-    <section id="tela-fim" class="cartao oculto">
-      <h2 id="titulo-fim">Fim de jogo!</h2>
-      <p class="placar-final">Você marcou <strong id="resultado-gols">0</strong> de <strong>8</strong> gols.</p>
-      <p id="mensagem-final" class="mensagem-final"></p>
-      <button type="button" id="btn-reiniciar" class="btn-principal">Jogar novamente</button>
-    </section>
-  </main>
-
-  <script src="game.js"></script>
-</body>
-</html>
+        <!-- Aviso rápido de Gol ou Defesa por cima do campo -->
+        <div id="caixa-feedback" class="feedback-overlay oculto" role="status" aria-live="polite">
