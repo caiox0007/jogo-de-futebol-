@@ -2,171 +2,65 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#060b19">
-  <meta name="description" content="Chute Programado — cobre 8 faltas em 3 minutos controlando a mira e a força do chute.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#05070f">
+  <meta name="description" content="Chute Programado — ande pelo campo, conduza a bola e marque gols em um estádio noturno.">
   <title>Chute Programado</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="container" id="app">
-    <!-- Placar estilo transmissão de TV -->
-    <header class="cabecalho">
-      <div class="titulo-area">
-        <div class="marca-tv">
-          <span class="ponto-ao-vivo" aria-hidden="true"></span>
-          <h1>CHUTE PROGRAMADO</h1>
-        </div>
-        <div class="status-bar" aria-live="polite">
-          <span class="badge">CHUTE <strong id="texto-rodada">1/8</strong></span>
-          <span class="badge badge-gols">GOLS <strong id="texto-pontos">0</strong></span>
-          <span class="badge">TEMPO <strong id="texto-tempo">03:00</strong></span>
-          <button type="button" id="btn-tema" class="btn-topo" aria-label="Alternar tema claro e escuro" aria-pressed="false">Tema</button>
-        </div>
+  <main class="app">
+
+    <header class="hud">
+      <div class="hud-item">
+        <span>GOLS</span>
+        <strong id="hud-gols">0</strong>
+      </div>
+      <div class="hud-item hud-tempo">
+        <span>TEMPO</span>
+        <strong id="hud-tempo">03:00</strong>
+      </div>
+      <div class="hud-item">
+        <span>FORÇA</span>
+        <strong id="hud-forca">0%</strong>
       </div>
     </header>
 
-    <!-- Tela de Entrada Estilizada -->
-    <section id="tela-inicio" class="cartao tela-entrada">
-      <div class="entrada-cenario">
-        <div class="entrada-refletor esq" aria-hidden="true"></div>
-        <div class="entrada-refletor dir" aria-hidden="true"></div>
-        <div class="entrada-brilho" aria-hidden="true"></div>
-        <div class="emblema-campeonato">
-          <span class="tag-torneio">NOITE DE DECISÃO</span>
-          <div class="bola-emblema" aria-hidden="true">⚽</div>
-          <h2>CHUTE PROGRAMADO</h2>
-          <p class="subtitulo-entrada">MANO A MANO CONTRA O GOLEIRO</p>
+    <div class="palco">
+      <canvas id="campo" width="520" height="640"
+              aria-label="Campo de futebol em perspectiva"></canvas>
+
+      <div class="overlay" id="overlay">
+        <div class="overlay-card">
+          <span class="tag">NOITE DE DECISÃO</span>
+          <h1>CHUTE PROGRAMADO</h1>
+          <p class="sub">Ande pelo campo, conduza a bola e chute no gol.</p>
+
+          <ul class="controles">
+            <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas — andar</li>
+            <li><kbd>ESPAÇO</kbd> — segure e solte para chutar</li>
+            <li>No celular: use o direcional e o botão CHUTAR</li>
+          </ul>
+
+          <button type="button" id="btn-jogar" class="btn">ENTRAR EM CAMPO ⚽</button>
         </div>
       </div>
+    </div>
 
-      <div class="entrada-regras">
-        <div class="regra-item">
-          <span aria-hidden="true">🎯</span>
-          <p><strong>1. Mire no gol:</strong> acompanhe a mira na hora certa</p>
-        </div>
-        <div class="regra-item">
-          <span aria-hidden="true">⚡</span>
-          <p><strong>2. Segure ESPAÇO:</strong> carregue a força e solte para bater</p>
-        </div>
-        <div class="regra-item">
-          <span aria-hidden="true">⏱️</span>
-          <p><strong>8 cobranças</strong> em 3 minutos de partida</p>
-        </div>
+    <div class="controles-mobile" id="controles-mobile">
+      <div class="dpad">
+        <button type="button" class="dpad-btn dpad-up"    data-dir="up"    aria-label="Andar para cima">▲</button>
+        <button type="button" class="dpad-btn dpad-left"  data-dir="left"  aria-label="Andar para a esquerda">◀</button>
+        <button type="button" class="dpad-btn dpad-down"  data-dir="down"  aria-label="Andar para baixo">▼</button>
+        <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Andar para a direita">▶</button>
       </div>
+      <button type="button" id="btn-chute" class="btn-chute">CHUTAR</button>
+    </div>
 
-      <button type="button" id="btn-iniciar" class="btn-principal btn-entrada-jogar">
-        ENTRAR EM CAMPO ⚽
-      </button>
-    </section>
-
-    <!-- Tela principal de jogo -->
-    <section id="tela-jogo" class="cartao oculto">
-      <!-- Câmera de perto no estádio à noite -->
-      <div class="estadio" id="estadio">
-        <div class="ceu-estrelado" aria-hidden="true"></div>
-        <div class="refletor refletor-esq" aria-hidden="true"></div>
-        <div class="refletor refletor-dir" aria-hidden="true"></div>
-        <div class="feixe-luz feixe-esq" aria-hidden="true"></div>
-        <div class="feixe-luz feixe-dir" aria-hidden="true"></div>
-
-        <!-- Arquibancada e placas de publicidade -->
-        <div class="arquibancada" aria-hidden="true"></div>
-        <div class="placa-led" aria-hidden="true">
-          <span>★ GRANDE FINAL NOTURNA ★ SEGURE ESPAÇO PARA CHUTAR ★</span>
-        </div>
-
-        <!-- Linhas do gramado em perspectiva -->
-        <div class="gramado" aria-hidden="true">
-          <div class="linha-fundo"></div>
-          <div class="linha-area"></div>
-          <div class="meia-lua"></div>
-        </div>
-
-        <!-- Trave com profundidade e rede -->
-        <div class="trave" id="trave" aria-hidden="true">
-          <div class="rede" id="rede"></div>
-          <div class="goleiro" id="goleiro" title="Goleiro">
-            <div class="boneco-cabeca">
-              <div class="cabelo-goleiro"></div>
-            </div>
-            <div class="boneco-corpo goleiro-camisa">
-              <span class="numero-camisa">1</span>
-            </div>
-            <div class="goleiro-luva luva-esq"></div>
-            <div class="goleiro-luva luva-dir"></div>
-            <div class="boneco-short short-goleiro"></div>
-            <div class="boneco-pernas"></div>
-          </div>
-        </div>
-
-        <!-- Mira luminosa -->
-        <div class="mira-alvo" id="mira-alvo" title="Mira do chute" aria-hidden="true"></div>
-
-        <!-- Medidor de Força vertical no canto direito do campo -->
-        <div class="painel-forca" id="painel-forca" aria-label="Força do chute">
-          <span class="forca-titulo">FORÇA</span>
-          <div class="barra-forca-fundo" id="barra-forca" role="progressbar"
-               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 por cento">
-            <div class="zona-isolar" title="Forte demais (vai por cima)"></div>
-            <div class="zona-ideal" title="Força perfeita"></div>
-            <div class="zona-fraca" title="Muito fraco"></div>
-            <div class="barra-forca-nivel" id="barra-forca-nivel"></div>
-            <div class="ponteiro-forca" id="ponteiro-forca"></div>
-          </div>
-          <span class="forca-valor" id="forca-valor">0%</span>
-        </div>
-
-        <!-- Bola em primeiro plano -->
-        <div class="sombra-bola" id="sombra-bola" aria-hidden="true"></div>
-        <div class="bola" id="bola" title="Bola" aria-hidden="true"></div>
-
-        <!-- Cobrador camisa 10 bem de perto -->
-        <div class="cobrador" id="cobrador" title="Cobrador" aria-hidden="true">
-          <div class="sombra-jogador"></div>
-          <div class="boneco-cabeca">
-            <div class="cabelo-jogador"></div>
-          </div>
-          <div class="boneco-corpo ataque-camisa">
-            <span class="numero-camisa">10</span>
-          </div>
-          <div class="boneco-short short-ataque"></div>
-          <div class="boneco-pernas"></div>
-        </div>
-
-        <!-- Banner de Gol, Defesa ou Fora -->
-        <div id="caixa-feedback" class="feedback-overlay oculto" role="status" aria-live="polite">
-          <strong id="titulo-feedback"></strong>
-          <p id="texto-feedback"></p>
-        </div>
-      </div>
-
-      <!-- Painel de controle inferior -->
-      <div class="painel-inferior">
-        <div class="dica-rapida" id="dica-rapida">
-          Segure <kbd>ESPAÇO</kbd> na direção certa para carregar a força e solte para chutar!
-        </div>
-        <button type="button" id="btn-chutar" class="btn-principal btn-gigante">⚽ SEGURE ESPAÇO PARA CHUTAR</button>
-        <button type="button" id="btn-proxima" class="btn-principal btn-gigante btn-proximo-estilo oculto">PRÓXIMA COBRANÇA (ESPAÇO) ➡️</button>
-      </div>
-    </section>
-
-    <!-- Tela final -->
-    <section id="tela-fim" class="cartao tela-final-box oculto">
-      <div class="trofeu-final" id="trofeu-final" aria-hidden="true">🏆</div>
-      <h2 id="titulo-fim">Fim de jogo!</h2>
-      <div class="placar-card">
-        <span>PLACAR FINAL</span>
-        <p class="placar-final"><strong id="resultado-gols">0</strong> <span>/ 8 GOLS</span></p>
-        <span id="recorde-final">Recorde: 0/8</span>
-      </div>
-      <p id="mensagem-final" class="mensagem-final"></p>
-      <button type="button" id="btn-reiniciar" class="btn-principal btn-entrada-jogar">JOGAR NOVAMENTE 🔄</button>
-    </section>
   </main>
 
   <noscript>
-    <p style="text-align:center;padding:20px">Este jogo precisa de JavaScript ativado para funcionar.</p>
+    <p style="text-align:center;padding:20px">Este jogo precisa de JavaScript ativado.</p>
   </noscript>
 
   <script src="game.js"></script>
