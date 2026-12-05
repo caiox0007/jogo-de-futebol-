@@ -937,4 +937,77 @@ kbd {
     transition: none !important;
     animation: none !important;
   }
+}/* =========================================================
+   CORREÇÕES — colar no final do style.css
+   ========================================================= */
+
+/* 1. Altura correta no celular (evita o salto da barra do navegador) */
+body {
+  min-height: 100dvh;
+}
+
+/* 2. Área de jogo: sem seleção de texto nem gesto de rolagem no "segurar" */
+.estadio {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 3. Foco visível — o jogo é jogado no teclado */
+:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.btn-topo:focus-visible,
+.btn-principal:focus-visible {
+  outline-color: #facc15;
+}
+
+/* 4. Performance: nunca use transition: all */
+.bola,
+.sombra-bola,
+.goleiro,
+.cobrador {
+  will-change: left, bottom, transform;
+}
+.sombra-bola {
+  transition:
+    left 0.55s ease-out,
+    bottom 0.55s ease-out,
+    transform 0.55s ease-out,
+    opacity 0.55s ease-out;
+}
+
+/* 5. Alvos de toque maiores no celular */
+@media (hover: none) {
+  .btn-principal { min-height: 56px; }
+  .btn-topo { min-height: 44px; padding: 8px 14px; }
+}
+
+/* 6. Tema claro: botões e barra de força acompanham as variáveis */
+body.tema-claro .painel-forca {
+  background-color: rgba(15, 23, 42, 0.08);
+  border-color: var(--borda);
+}
+body.tema-claro .forca-titulo,
+body.tema-claro .forca-valor {
+  color: var(--texto-principal);
+}
+
+/* 7. Recorde na tela final */
+#recorde-final {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+  letter-spacing: 0.5px;
+}
+
+/* 8. Botão "próxima cobrança" */
+.btn-proximo-estilo {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  box-shadow: 0 6px 0 #075985, 0 10px 20px rgba(2, 132, 199, 0.35);
 }
