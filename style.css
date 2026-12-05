@@ -22,8 +22,7 @@ body {
 
 body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background:
-    radial-gradient(circle at 50% 0%, #12224a 0%, var(--bg) 65%);
+  background: radial-gradient(circle at 50% 0%, #12224a 0%, var(--bg) 65%);
   color: var(--texto);
   display: flex;
   justify-content: center;
@@ -102,6 +101,7 @@ body {
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
+  cursor: crosshair;
 }
 
 /* ================= OVERLAY ================= */
@@ -113,7 +113,6 @@ body {
   justify-content: center;
   padding: 18px;
   background: radial-gradient(circle at 50% 30%, rgba(8, 20, 45, 0.82), rgba(3, 6, 14, 0.96));
-  backdrop-filter: blur(3px);
   transition: opacity 0.25s ease;
   line-height: 1.35;
 }
