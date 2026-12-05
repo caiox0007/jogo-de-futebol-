@@ -24,7 +24,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
    x, y em 0..1 (y=0 é a linha do gol, y=1 é o fundo do campo)
    z = altura acima do gramado
    ========================================================= */
-const CAMPO = { yFar: 168, yNear: 606, halfFar: 146, halfNear: 292, cx: W / 2 };
+const CAMPO = { yFar: 168, yNear: 760, halfFar: 146, halfNear: 310, cx: W / 2 };
 
 function proj(x, y, z) {
   z = z || 0;
@@ -40,9 +40,12 @@ function proj(x, y, z) {
    CONSTANTES DO JOGO
    ========================================================= */
 const GOL = { x0: 0.335, x1: 0.665, alt: 0.17 };
-const BOLA_R = 0.019;
+const BOLA_R = 0.034;          // bola maior
 const JOG_ALT = 0.135;
 const TEMPO_MAX = 180;
+
+const ALCANCE_DOMINIO = 0.115; // distância em que o jogador "gruda" a bola
+const DISTANCIA_CHUTE = 0.17;
 
 /* =========================================================
    ESTADO
@@ -61,9 +64,12 @@ const estado = {
   particulas: [],
 };
 
-const jogador = { x: 0.5, y: 0.8, fx: 0, fy: -1, passo: 0 };
+const jogador = { x: 0.5, y: 0.8, fx: 0, fy: -1, passo: 0, movendo: false };
 const bola = { x: 0.5, y: 0.62, z: 0, vx: 0, vy: 0, vz: 0, rot: 0 };
 const goleiro = { x: 0.5, y: 0.045 };
+
+/* Câmera: segue o jogador no eixo do campo (y) */
+const camera = { y: 0.8, off: 0 };
 
 const teclas = new Set();
 
@@ -185,7 +191,7 @@ document.addEventListener("visibilitychange", () => {
    ========================================================= */
 function comecarCarga() {
   if (!estado.rodando || estado.fim || estado.espera > 0) return;
-  if (dist(jogador, bola) > 0.16) {
+  if (dist(jogador, bola) > DISTANCIA_CHUTE) {
     estado.msg = { texto: "CHEGUE PERTO DA BOLA!", cor: "#f87171", t: 0.9 };
     return;
   }
@@ -285,6 +291,15 @@ function atualizar(dt) {
   HUD_TEMPO.textContent = formatarTempo(estado.tempo);
 }
 
+/* Câmera: acompanha o jogador com suavização e limite de rolagem */
+function atualizarCamera(dt) {
+  camera.y += (jogador.y - camera.y) * Math.min(1, dt * 5);
+
+  const alvo = CAMPO.yFar + (CAMPO.yNear - CAMPO.yFar) * camera.y - H * 0.62;
+  const limite = clamp(alvo, 0, 110);
+  camera.off += (limite - camera.off) * Math.min(1, dt * 7);
+}
+
 function moverJogador(dt) {
   let ix = 0;
   let iy = 0;
@@ -294,6 +309,8 @@ function moverJogador(dt) {
   if (teclas.has("down")) iy += 1;
 
   const len = Math.hypot(ix, iy);
+  jogador.movendo = len > 0;
+
   if (len > 0) {
     ix /= len;
     iy /= len;
@@ -304,19 +321,36 @@ function moverJogador(dt) {
     jogador.passo *= Math.pow(0.0005, dt);
   }
 
-  const vel = 0.62;
+  /* Carregando o chute, o jogador anda mais devagar (mais controle) */
+  const vel = estado.carregando ? 0.34 : 0.62;
+
   jogador.x = clamp(jogador.x + ix * vel * dt, 0.03, 0.97);
   jogador.y = clamp(jogador.y + iy * vel * dt, 0.07, 0.97);
 
-  /* Condução: encostar na bola empurra ela */
+  conduzirBola(dt);
+}
+
+/* Condução magnética: a bola fica presa no pé enquanto você anda.
+   Sem isso, encostar na bola a mandava quicando para longe. */
+function conduzirBola(dt) {
+  if (bola.z > 0.05) return;
+
   const d = dist(jogador, bola);
-  if (d < 0.062 && bola.z < 0.03) {
-    const nx = (bola.x - jogador.x) / (d || 1);
-    const ny = (bola.y - jogador.y) / (d || 1);
-    const empurrao = len > 0 ? 0.5 : 0.18;
-    bola.vx = nx * empurrao;
-    bola.vy = ny * empurrao;
-  }
+  if (d > ALCANCE_DOMINIO) return;
+
+  /* Ponto logo à frente do jogador */
+  const alvoX = jogador.x + jogador.fx * 0.055;
+  const alvoY = jogador.y + jogador.fy * 0.055;
+
+  /* Parado = toque leve; andando = bola colada */
+  const rigidez = jogador.movendo ? 16 : 7;
+  const t = Math.min(1, dt * rigidez);
+
+  bola.x += (alvoX - bola.x) * t;
+  bola.y += (alvoY - bola.y) * t;
+
+  bola.vx *= Math.pow(0.02, dt);
+  bola.vy *= Math.pow(0.02, dt);
 }
 
 function moverBola(dt) {
@@ -405,7 +439,13 @@ function desenhar() {
     );
   }
 
+  /* Estádio fixo na tela */
   desenharCeu();
+
+  /* Campo e jogadores rolam com a câmera */
+  ctx.save();
+  ctx.translate(0, -camera.off);
+
   desenharCampo();
   desenharGol();
   desenharGoleiro();
@@ -419,6 +459,10 @@ function desenhar() {
 
   desenharParticulas();
   desenharMira();
+
+  ctx.restore();
+
+  /* Texto fica preso na tela */
   desenharMensagem();
 
   ctx.restore();
@@ -475,7 +519,7 @@ function desenharCeu() {
 }
 
 function desenharCampo() {
-  const FAIXAS = 14;
+  const FAIXAS = 18;
 
   for (let i = 0; i < FAIXAS; i++) {
     const y0 = i / FAIXAS;
@@ -494,6 +538,10 @@ function desenharCampo() {
     ctx.fillStyle = i % 2 ? "#1c7a3c" : "#176a33";
     ctx.fill();
   }
+
+  /* Continuação do gramado para baixo (a câmera pode rolar) */
+  ctx.fillStyle = "#176a33";
+  ctx.fillRect(-200, CAMPO.yNear - 1, W + 400, 500);
 
   /* Escurecimento nas laterais (profundidade) */
   const vin = ctx.createLinearGradient(0, CAMPO.yFar, 0, CAMPO.yNear);
@@ -700,7 +748,7 @@ function desenharBola() {
   const esc = 1 - Math.min(0.55, bola.z * 1.8);
   ctx.fillStyle = `rgba(0,0,0,${0.38 * esc})`;
   ctx.beginPath();
-  ctx.ellipse(base.x, base.y, r * 1.15 * esc, r * 0.45 * esc, 0, 0, Math.PI * 2);
+  ctx.ellipse(base.x, base.y, r * 1.1 * esc, r * 0.42 * esc, 0, 0, Math.PI * 2);
   ctx.fill();
 
   /* Bola */
@@ -715,12 +763,17 @@ function desenharBola() {
   ctx.arc(base.x, py, r, 0, Math.PI * 2);
   ctx.fill();
 
+  /* Contorno para destacar do gramado */
+  ctx.strokeStyle = "rgba(15,23,42,0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
   /* Gomos */
   ctx.fillStyle = "#1e293b";
   for (let i = 0; i < 3; i++) {
     const a = bola.rot + i * 2.1;
     ctx.beginPath();
-    ctx.arc(base.x + Math.cos(a) * r * 0.45, py + Math.sin(a) * r * 0.45, r * 0.22, 0, Math.PI * 2);
+    ctx.arc(base.x + Math.cos(a) * r * 0.45, py + Math.sin(a) * r * 0.45, r * 0.24, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -798,6 +851,7 @@ function iniciarJogo() {
 
   OVERLAY.classList.add("escondido");
   reiniciarJogada();
+  camera.y = jogador.y;
 }
 
 function finalizarJogo() {
@@ -847,6 +901,7 @@ function loop(ts) {
   ultimo = ts;
 
   atualizar(dt);
+  atualizarCamera(dt);
   desenhar();
 }
 
