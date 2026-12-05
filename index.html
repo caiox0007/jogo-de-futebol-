@@ -1,68 +1,1084 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#05070f">
-  <meta name="description" content="Chute Programado — ande pelo campo, conduza a bola e marque gols em um estádio noturno.">
-  <title>Chute Programado</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main class="app">
+"use strict";
 
-    <header class="hud">
-      <div class="hud-item">
-        <span>GOLS</span>
-        <strong id="hud-gols">0</strong>
-      </div>
-      <div class="hud-item hud-tempo">
-        <span>TEMPO</span>
-        <strong id="hud-tempo">03:00</strong>
-      </div>
-      <div class="hud-item">
-        <span>FORÇA</span>
-        <strong id="hud-forca">0%</strong>
-      </div>
-    </header>
+/* =========================================================
+   CHUTE PROGRAMADO — câmera 3D em terceira pessoa, canvas puro
+   Sem bibliotecas externas. Contrato vrgame:ready / vrgame:finish
+   ========================================================= */
 
-    <div class="palco">
-      <canvas id="campo" width="520" height="640"
-              aria-label="Campo de futebol em perspectiva"></canvas>
+const canvas = document.getElementById("campo");
+const ctx = canvas.getContext("2d");
+const W = canvas.width;
+const H = canvas.height;
 
-      <div class="overlay" id="overlay">
-        <div class="overlay-card">
-          <span class="tag">NOITE DE DECISÃO</span>
-          <h1>CHUTE PROGRAMADO</h1>
-          <p class="sub">Ande pelo campo, conduza a bola e chute no gol.</p>
+const HUD_GOLS = document.getElementById("hud-gols");
+const HUD_TEMPO = document.getElementById("hud-tempo");
+const HUD_FORCA = document.getElementById("hud-forca");
+const OVERLAY = document.getElementById("overlay");
+const BTN_JOGAR = document.getElementById("btn-jogar");
+const BTN_CHUTE = document.getElementById("btn-chute");
 
-          <ul class="controles">
-            <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas — andar</li>
-            <li><kbd>ESPAÇO</kbd> — segure e solte para chutar</li>
-            <li>No celular: use o direcional e o botão CHUTAR</li>
-          </ul>
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-          <button type="button" id="btn-jogar" class="btn">ENTRAR EM CAMPO ⚽</button>
-        </div>
-      </div>
-    </div>
+/* =========================================================
+   CÂMERA 3D
+   Mundo: x = largura do campo (0..1)
+          y = profundidade (0 = linha do gol, 1 = fundo)
+          z = altura
+   ========================================================= */
+const FOCAL = 560;   // "lente" em pixels
+const NEAR = 0.02;
 
-    <div class="controles-mobile" id="controles-mobile">
-      <div class="dpad">
-        <button type="button" class="dpad-btn dpad-up"    data-dir="up"    aria-label="Andar para cima">▲</button>
-        <button type="button" class="dpad-btn dpad-left"  data-dir="left"  aria-label="Andar para a esquerda">◀</button>
-        <button type="button" class="dpad-btn dpad-down"  data-dir="down"  aria-label="Andar para baixo">▼</button>
-        <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Andar para a direita">▶</button>
-      </div>
-      <button type="button" id="btn-chute" class="btn-chute">CHUTAR</button>
-    </div>
+const camera = {
+  x: 0.5,
+  y: 1.35,
+  z: 0.34,
+  yaw: 0,          // 0 = olhando para o gol
+  pitch: -0.26,    // negativo = olhando para baixo
+};
 
-  </main>
+/* Mundo -> espaço da câmera */
+function toCam(x, y, z) {
+  const dx = x - camera.x;
+  const dy = y - camera.y;
+  const dz = z - camera.z;
 
-  <noscript>
-    <p style="text-align:center;padding:20px">Este jogo precisa de JavaScript ativado.</p>
-  </noscript>
+  const cy = Math.cos(camera.yaw);
+  const sy = Math.sin(camera.yaw);
 
-  <script src="game.js"></script>
-</body>
-</html>
+  const rx = dx * cy + dy * sy;
+  const ry = dx * sy - dy * cy;
+
+  const cp = Math.cos(camera.pitch);
+  const sp = Math.sin(camera.pitch);
+
+  return {
+    x: rx,
+    y: ry * cp + dz * sp,
+    z: -ry * sp + dz * cp,
+  };
+}
+
+/* Espaço da câmera -> tela */
+function project(c) {
+  return {
+    x: W / 2 + (c.x / c.y) * FOCAL,
+    y: H / 2 - (c.z / c.y) * FOCAL,
+    s: FOCAL / c.y,
+    d: c.y,
+  };
+}
+
+/* Projeta um ponto do mundo; null se estiver atrás da câmera */
+function proj3(x, y, z) {
+  const c = toCam(x, y, z);
+  if (c.y <= NEAR) return null;
+  return project(c);
+}
+
+/* Recorta um polígono contra o plano próximo */
+function clipPoly(pts) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    const ain = a.y > NEAR;
+    const bin = b.y > NEAR;
+
+    if (ain) out.push(a);
+
+    if (ain !== bin) {
+      const t = (NEAR - a.y) / (b.y - a.y);
+      out.push({
+        x: a.x + (b.x - a.x) * t,
+        y: NEAR,
+        z: a.z + (b.z - a.z) * t,
+      });
+    }
+  }
+  return out;
+}
+
+/* Recorta um segmento contra o plano próximo */
+function clipSeg(a, b) {
+  const ain = a.y > NEAR;
+  const bin = b.y > NEAR;
+  if (!ain && !bin) return null;
+  if (ain && bin) return [a, b];
+
+  const t = (NEAR - a.y) / (b.y - a.y);
+  const p = {
+    x: a.x + (b.x - a.x) * t,
+    y: NEAR,
+    z: a.z + (b.z - a.z) * t,
+  };
+  return ain ? [a, p] : [p, b];
+}
+
+function linha3d(x0, y0, z0, x1, y1, z1, cor, larg) {
+  const seg = clipSeg(toCam(x0, y0, z0), toCam(x1, y1, z1));
+  if (!seg) return;
+  const p = project(seg[0]);
+  const q = project(seg[1]);
+  ctx.strokeStyle = cor;
+  ctx.lineWidth = larg;
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y);
+  ctx.lineTo(q.x, q.y);
+  ctx.stroke();
+}
+
+/* =========================================================
+   CONSTANTES DO JOGO
+   ========================================================= */
+const GOL = { x0: 0.335, x1: 0.665, alt: 0.17 };
+const BOLA_R = 0.026;
+const JOG_ALT = 0.135;
+const TEMPO_MAX = 180;
+
+const ALCANCE_DOMINIO = 0.115;
+const DISTANCIA_CHUTE = 0.17;
+
+/* =========================================================
+   ESTADO
+   ========================================================= */
+const estado = {
+  rodando: false,
+  fim: false,
+  pausado: false,
+  gols: 0,
+  tempo: TEMPO_MAX,
+  forca: 0,
+  carregando: false,
+  espera: 0,
+  tremor: 0,
+  msg: null,
+  particulas: [],
+};
+
+const jogador = { x: 0.5, y: 0.8, fx: 0, fy: -1, passo: 0, movendo: false };
+const bola = { x: 0.5, y: 0.62, z: 0, vx: 0, vy: 0, vz: 0, rot: 0 };
+const goleiro = { x: 0.5, y: 0.045 };
+
+const teclas = new Set();
+
+/* Torcida pré-gerada */
+const torcida = [];
+const CORES_TORCIDA = ["#f87171", "#fbbf24", "#60a5fa", "#a78bfa", "#34d399", "#e2e8f0"];
+for (let i = 0; i < 300; i++) {
+  torcida.push({
+    x: Math.random() * W,
+    y: Math.random() * 46,
+    r: 1 + Math.random() * 1.6,
+    c: CORES_TORCIDA[Math.floor(Math.random() * CORES_TORCIDA.length)],
+  });
+}
+
+/* =========================================================
+   UTILITÁRIOS
+   ========================================================= */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function formatarTempo(s) {
+  const t = Math.max(0, Math.ceil(s));
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
+
+function dist(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+/* =========================================================
+   MIRA — ponto do gramado onde o centro da tela aponta
+   ========================================================= */
+function alvoDaMira() {
+  const cp = Math.cos(camera.pitch);
+  const sp = Math.sin(camera.pitch);
+
+  /* Direção do centro da tela, no espaço da câmera: (0, 1, 0) */
+  const ry = cp;
+  const dz = sp;
+
+  if (dz > -0.001) return null; // olhando para cima: não cruza o chão
+
+  const cy = Math.cos(camera.yaw);
+  const sy = Math.sin(camera.yaw);
+
+  const dx = ry * sy;
+  const dy = -ry * cy;
+
+  const t = -camera.z / dz;
+  return { x: camera.x + dx * t, y: camera.y + dy * t };
+}
+
+/* =========================================================
+   ENTRADA
+   ========================================================= */
+const MAPA_TECLAS = {
+  ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+  w: "up", s: "down", a: "left", d: "right",
+  W: "up", S: "down", A: "left", D: "right",
+};
+
+window.addEventListener("keydown", (e) => {
+  const dir = MAPA_TECLAS[e.key];
+  if (dir) {
+    teclas.add(dir);
+    e.preventDefault();
+    return;
+  }
+  if (e.code === "Space" || e.key === " ") {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (!estado.rodando) iniciarJogo();
+    else comecarCarga();
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  const dir = MAPA_TECLAS[e.key];
+  if (dir) {
+    teclas.delete(dir);
+    e.preventDefault();
+    return;
+  }
+  if (e.code === "Space" || e.key === " ") {
+    e.preventDefault();
+    soltarChute();
+  }
+});
+
+window.addEventListener("blur", () => {
+  teclas.clear();
+  soltarChute();
+});
+
+/* ---------- Mouse: gira a câmera (estilo Roblox) ---------- */
+let arrastando = false;
+let ultimoX = 0;
+let ultimoY = 0;
+
+function girarCamera(dx, dy) {
+  camera.yaw += dx * 0.0042;
+  camera.pitch = clamp(camera.pitch - dy * 0.0026, -0.85, -0.06);
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  arrastando = true;
+  ultimoX = e.clientX;
+  ultimoY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener("pointermove", (e) => {
+  if (!arrastando) return;
+  girarCamera(e.clientX - ultimoX, e.clientY - ultimoY);
+  ultimoX = e.clientX;
+  ultimoY = e.clientY;
+});
+
+canvas.addEventListener("pointerup", (e) => {
+  arrastando = false;
+  if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+});
+
+canvas.addEventListener("pointercancel", () => {
+  arrastando = false;
+});
+
+/* Mouse sem arrastar também gira (mais próximo do Roblox) */
+canvas.addEventListener("mousemove", (e) => {
+  if (arrastando) return;
+  if (e.movementX === undefined) return;
+  girarCamera(e.movementX, e.movementY);
+});
+
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+/* ---------- Direcional do celular ---------- */
+document.querySelectorAll(".dpad-btn").forEach((btn) => {
+  const dir = btn.dataset.dir;
+  const ativar = (e) => {
+    e.preventDefault();
+    teclas.add(dir);
+  };
+  const soltar = (e) => {
+    e.preventDefault();
+    teclas.delete(dir);
+  };
+  btn.addEventListener("pointerdown", ativar);
+  btn.addEventListener("pointerup", soltar);
+  btn.addEventListener("pointercancel", soltar);
+  btn.addEventListener("pointerleave", soltar);
+});
+
+/* ---------- Botão de chute ---------- */
+BTN_CHUTE.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  comecarCarga();
+});
+BTN_CHUTE.addEventListener("pointerup", (e) => {
+  e.preventDefault();
+  soltarChute();
+});
+BTN_CHUTE.addEventListener("pointercancel", (e) => {
+  e.preventDefault();
+  soltarChute();
+});
+
+BTN_JOGAR.addEventListener("click", iniciarJogo);
+
+document.addEventListener("visibilitychange", () => {
+  estado.pausado = document.hidden;
+});
+
+/* =========================================================
+   REGRAS
+   ========================================================= */
+function comecarCarga() {
+  if (!estado.rodando || estado.fim || estado.espera > 0) return;
+  if (dist(jogador, bola) > DISTANCIA_CHUTE) {
+    estado.msg = { texto: "CHEGUE PERTO DA BOLA!", cor: "#f87171", t: 0.9 };
+    return;
+  }
+  estado.carregando = true;
+  estado.forca = 0.05;
+}
+
+function soltarChute() {
+  if (!estado.carregando) return;
+  estado.carregando = false;
+
+  const f = estado.forca;
+  const alvo = alvoDaMira();
+
+  let dx = 0;
+  let dy = -1;
+
+  if (alvo) {
+    const vx = alvo.x - bola.x;
+    const vy = alvo.y - bola.y;
+    const m = Math.hypot(vx, vy);
+    if (m > 0.02) {
+      dx = vx / m;
+      dy = vy / m;
+    }
+  }
+
+  const vel = 0.55 + f * 1.55;
+  bola.vx = dx * vel;
+  bola.vy = dy * vel;
+  bola.vz = 0.12 + f * 0.85;
+
+  jogador.fx = dx;
+  jogador.fy = dy;
+
+  estado.forca = 0;
+  HUD_FORCA.textContent = "0%";
+}
+
+function marcarGol() {
+  estado.gols++;
+  HUD_GOLS.textContent = estado.gols;
+  estado.tremor = 12;
+  estado.espera = 1.1;
+  estado.msg = { texto: "GOOOOOL!", cor: "#4ade80", t: 1.1 };
+
+  for (let i = 0; i < 34; i++) {
+    estado.particulas.push({
+      x: bola.x,
+      y: bola.y,
+      z: bola.z + 0.02,
+      vx: (Math.random() - 0.5) * 0.9,
+      vy: (Math.random() - 0.5) * 0.9,
+      vz: Math.random() * 0.9,
+      vida: 0.9 + Math.random() * 0.6,
+      cor: Math.random() > 0.5 ? "#facc15" : "#4ade80",
+      tam: 0.004 + Math.random() * 0.006,
+    });
+  }
+}
+
+function reiniciarJogada() {
+  bola.x = 0.5;
+  bola.y = 0.62;
+  bola.z = 0;
+  bola.vx = 0;
+  bola.vy = 0;
+  bola.vz = 0;
+  jogador.x = 0.5;
+  jogador.y = 0.8;
+  jogador.fx = 0;
+  jogador.fy = -1;
+  goleiro.x = 0.5;
+  estado.forca = 0;
+  estado.carregando = false;
+  HUD_FORCA.textContent = "0%";
+}
+
+/* =========================================================
+   ATUALIZAÇÃO
+   ========================================================= */
+function atualizar(dt) {
+  if (!estado.rodando || estado.fim || estado.pausado) return;
+
+  estado.tempo -= dt;
+  if (estado.tempo <= 0) {
+    estado.tempo = 0;
+    finalizarJogo();
+    return;
+  }
+
+  if (estado.espera > 0) {
+    estado.espera -= dt;
+    if (estado.espera <= 0) reiniciarJogada();
+  } else {
+    moverJogador(dt);
+    moverBola(dt);
+    moverGoleiro(dt);
+  }
+
+  if (estado.carregando) {
+    estado.forca = Math.min(1, estado.forca + dt * 1.15);
+    HUD_FORCA.textContent = `${Math.round(estado.forca * 100)}%`;
+  }
+
+  atualizarParticulas(dt);
+
+  estado.tremor *= Math.pow(0.015, dt);
+  if (estado.msg) {
+    estado.msg.t -= dt;
+    if (estado.msg.t <= 0) estado.msg = null;
+  }
+
+  HUD_TEMPO.textContent = formatarTempo(estado.tempo);
+}
+
+/* Câmera em terceira pessoa: fica atrás do jogador, na direção do olhar */
+function atualizarCamera(dt) {
+  const alvoX = jogador.x - Math.sin(camera.yaw) * 0.55;
+  const alvoY = jogador.y + Math.cos(camera.yaw) * 0.55;
+  const k = Math.min(1, dt * 9);
+
+  camera.x += (alvoX - camera.x) * k;
+  camera.y += (alvoY - camera.y) * k;
+  camera.z = 0.34;
+}
+
+function moverJogador(dt) {
+  /* Movimento relativo à câmera (igual ao Roblox) */
+  const fwdX = Math.sin(camera.yaw);
+  const fwdY = -Math.cos(camera.yaw);
+  const dirX = Math.cos(camera.yaw);
+  const dirY = Math.sin(camera.yaw);
+
+  let f = 0;
+  let r = 0;
+  if (teclas.has("up")) f += 1;
+  if (teclas.has("down")) f -= 1;
+  if (teclas.has("right")) r += 1;
+  if (teclas.has("left")) r -= 1;
+
+  let ix = fwdX * f + dirX * r;
+  let iy = fwdY * f + dirY * r;
+
+  const len = Math.hypot(ix, iy);
+  jogador.movendo = len > 0;
+
+  if (len > 0) {
+    ix /= len;
+    iy /= len;
+    jogador.fx = ix;
+    jogador.fy = iy;
+    jogador.passo += dt * 11;
+  } else {
+    jogador.passo *= Math.pow(0.0005, dt);
+  }
+
+  const vel = estado.carregando ? 0.34 : 0.62;
+
+  jogador.x = clamp(jogador.x + ix * vel * dt, 0.03, 0.97);
+  jogador.y = clamp(jogador.y + iy * vel * dt, 0.07, 0.97);
+
+  conduzirBola(dt);
+}
+
+/* Condução magnética: a bola fica presa no pé enquanto você anda */
+function conduzirBola(dt) {
+  if (bola.z > 0.05) return;
+
+  const d = dist(jogador, bola);
+  if (d > ALCANCE_DOMINIO) return;
+
+  const alvoX = jogador.x + jogador.fx * 0.055;
+  const alvoY = jogador.y + jogador.fy * 0.055;
+
+  const rigidez = jogador.movendo ? 16 : 7;
+  const t = Math.min(1, dt * rigidez);
+
+  bola.x += (alvoX - bola.x) * t;
+  bola.y += (alvoY - bola.y) * t;
+
+  bola.vx *= Math.pow(0.02, dt);
+  bola.vy *= Math.pow(0.02, dt);
+}
+
+function moverBola(dt) {
+  bola.x += bola.vx * dt;
+  bola.y += bola.vy * dt;
+  bola.z += bola.vz * dt;
+
+  bola.vz -= 2.8 * dt;
+  if (bola.z <= 0) {
+    bola.z = 0;
+    bola.vz = bola.vz < -0.2 ? -bola.vz * 0.45 : 0;
+  }
+
+  const atrito = Math.pow(0.16, dt);
+  bola.vx *= atrito;
+  bola.vy *= atrito;
+  if (Math.abs(bola.vx) < 0.008) bola.vx = 0;
+  if (Math.abs(bola.vy) < 0.008) bola.vy = 0;
+
+  bola.rot += Math.hypot(bola.vx, bola.vy) * dt * 16;
+
+  if (bola.y <= 0.02 && bola.x > GOL.x0 && bola.x < GOL.x1 && bola.z < GOL.alt) {
+    marcarGol();
+    return;
+  }
+
+  if (bola.x < -0.06 || bola.x > 1.06 || bola.y > 1.06 || bola.y < -0.06) {
+    estado.espera = 0.7;
+    estado.msg = { texto: "PRA FORA!", cor: "#f87171", t: 0.9 };
+  }
+}
+
+function moverGoleiro(dt) {
+  let alvo;
+
+  if (bola.vy < -0.25 && bola.y < 0.6) {
+    const t = bola.y / -bola.vy;
+    alvo = bola.x + bola.vx * t;
+  } else {
+    alvo = 0.5 + (bola.x - 0.5) * 0.4;
+  }
+
+  alvo = clamp(alvo, GOL.x0 + 0.025, GOL.x1 - 0.025);
+  const vel = 0.8;
+  goleiro.x += clamp(alvo - goleiro.x, -vel * dt, vel * dt);
+
+  if (
+    bola.y < 0.1 &&
+    bola.vy < 0 &&
+    bola.z < GOL.alt &&
+    Math.abs(bola.x - goleiro.x) < 0.055
+  ) {
+    bola.vy = Math.abs(bola.vy) * 0.75;
+    bola.vx = (bola.x - goleiro.x) * 3.2;
+    bola.vz = 0.45;
+    estado.tremor = 7;
+    estado.msg = { texto: "DEFENDEU!", cor: "#f87171", t: 1 };
+  }
+}
+
+function atualizarParticulas(dt) {
+  for (let i = estado.particulas.length - 1; i >= 0; i--) {
+    const p = estado.particulas[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.z += p.vz * dt;
+    p.vz -= 2.2 * dt;
+    p.vida -= dt;
+    if (p.vida <= 0) estado.particulas.splice(i, 1);
+  }
+}
+
+/* =========================================================
+   DESENHO
+   ========================================================= */
+function horizonte() {
+  return H / 2 + Math.tan(camera.pitch) * FOCAL;
+}
+
+function desenhar() {
+  ctx.save();
+
+  if (estado.tremor > 0.3) {
+    ctx.translate(
+      (Math.random() - 0.5) * estado.tremor,
+      (Math.random() - 0.5) * estado.tremor
+    );
+  }
+
+  desenharCeu();
+  desenharChao();
+  desenharLinhas();
+  desenharGol();
+
+  /* Entidades ordenadas da mais longe para a mais perto */
+  const lista = [
+    { d: toCam(goleiro.x, goleiro.y, 0).y, f: desenharGoleiro },
+    { d: toCam(bola.x, bola.y, 0).y, f: desenharBola },
+    { d: toCam(jogador.x, jogador.y, 0).y, f: desenharJogador },
+  ].sort((a, b) => b.d - a.d);
+
+  lista.forEach((e) => e.f());
+
+  desenharParticulas();
+  desenharAlvoNoChao();
+  desenharMira();
+  desenharMensagem();
+
+  ctx.restore();
+}
+
+function desenharCeu() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#04060d");
+  g.addColorStop(0.55, "#0a1428");
+  g.addColorStop(1, "#0f1f3a");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  const hy = horizonte();
+
+  /* Refletores */
+  [[70, hy - 150], [W - 70, hy - 150]].forEach(([fx, fy]) => {
+    const r = ctx.createRadialGradient(fx, fy, 2, fx, fy, 170);
+    r.addColorStop(0, "rgba(254, 249, 195, 0.5)");
+    r.addColorStop(0.4, "rgba(254, 249, 195, 0.1)");
+    r.addColorStop(1, "rgba(254, 249, 195, 0)");
+    ctx.fillStyle = r;
+    ctx.fillRect(fx - 170, fy - 170, 340, 340);
+
+    ctx.fillStyle = "#fef9c3";
+    rr(fx - 15, fy - 5, 30, 11, 3);
+    ctx.fill();
+  });
+
+  /* Arquibancada no horizonte */
+  ctx.fillStyle = "#0b1424";
+  ctx.fillRect(0, hy - 52, W, 54);
+
+  torcida.forEach((t) => {
+    ctx.globalAlpha = 0.65;
+    ctx.fillStyle = t.c;
+    ctx.beginPath();
+    ctx.arc(t.x, hy - 48 + t.y, t.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  /* Placa de LED */
+  const led = ctx.createLinearGradient(0, 0, W, 0);
+  led.addColorStop(0, "#1d4ed8");
+  led.addColorStop(0.5, "#0ea5e9");
+  led.addColorStop(1, "#1d4ed8");
+  ctx.fillStyle = led;
+  ctx.fillRect(0, hy - 14, W, 14);
+}
+
+function desenharChao() {
+  const Y0 = -0.45;
+  const Y1 = 1.7;
+  const X0 = -0.3;
+  const X1 = 1.3;
+  const N = 46;
+
+  for (let i = 0; i < N; i++) {
+    const y0 = Y0 + (Y1 - Y0) * (i / N);
+    const y1 = Y0 + (Y1 - Y0) * ((i + 1) / N);
+
+    const pts = clipPoly([
+      toCam(X0, y0, 0),
+      toCam(X1, y0, 0),
+      toCam(X1, y1, 0),
+      toCam(X0, y1, 0),
+    ]);
+
+    if (pts.length < 3) continue;
+
+    const p = pts.map(project);
+
+    ctx.beginPath();
+    ctx.moveTo(p[0].x, p[0].y);
+    for (let k = 1; k < p.length; k++) ctx.lineTo(p[k].x, p[k].y);
+    ctx.closePath();
+
+    ctx.fillStyle = i % 2 ? "#1c7a3c" : "#176a33";
+    ctx.fill();
+  }
+
+  /* Névoa no horizonte */
+  const hy = horizonte();
+  const fog = ctx.createLinearGradient(0, hy - 10, 0, hy + 90);
+  fog.addColorStop(0, "rgba(10, 22, 44, 0.85)");
+  fog.addColorStop(1, "rgba(10, 22, 44, 0)");
+  ctx.fillStyle = fog;
+  ctx.fillRect(0, hy - 10, W, 100);
+}
+
+function desenharLinhas() {
+  const cor = "rgba(255,255,255,0.5)";
+  const l = 2;
+
+  /* Contorno do campo */
+  linha3d(0, 0, 0, 1, 0, 0, cor, l);
+  linha3d(0, 0, 0, 0, 1, 0, cor, l);
+  linha3d(1, 0, 0, 1, 1, 0, cor, l);
+
+  /* Grande área */
+  linha3d(0.22, 0, 0, 0.22, 0.3, 0, cor, l);
+  linha3d(0.78, 0, 0, 0.78, 0.3, 0, cor, l);
+  linha3d(0.22, 0.3, 0, 0.78, 0.3, 0, cor, l);
+
+  /* Pequena área */
+  linha3d(0.31, 0, 0, 0.31, 0.11, 0, cor, l);
+  linha3d(0.69, 0, 0, 0.69, 0.11, 0, cor, l);
+  linha3d(0.31, 0.11, 0, 0.69, 0.11, 0, cor, l);
+
+  /* Marca do pênalti */
+  const p = proj3(0.5, 0.22, 0);
+  if (p) {
+    ctx.fillStyle = "rgba(255,255,255,0.6)";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, 0.012 * p.s, 0.005 * p.s, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function desenharGol() {
+  const branco = "#ffffff";
+  const rede = "rgba(255,255,255,0.18)";
+
+  /* Rede do fundo */
+  for (let i = 0; i <= 8; i++) {
+    const x = GOL.x0 + ((GOL.x1 - GOL.x0) * i) / 8;
+    linha3d(x, -0.05, 0, x, -0.05, GOL.alt, rede, 1);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const z = (GOL.alt * i) / 4;
+    linha3d(GOL.x0, -0.05, z, GOL.x1, -0.05, z, rede, 1);
+  }
+
+  /* Laterais da rede */
+  linha3d(GOL.x0, 0, GOL.alt, GOL.x0, -0.05, GOL.alt, rede, 1);
+  linha3d(GOL.x1, 0, GOL.alt, GOL.x1, -0.05, GOL.alt, rede, 1);
+  linha3d(GOL.x0, 0, 0, GOL.x0, -0.05, 0, rede, 1);
+  linha3d(GOL.x1, 0, 0, GOL.x1, -0.05, 0, rede, 1);
+
+  /* Traves */
+  linha3d(GOL.x0, 0, 0, GOL.x0, 0, GOL.alt, branco, 5);
+  linha3d(GOL.x1, 0, 0, GOL.x1, 0, GOL.alt, branco, 5);
+  linha3d(GOL.x0, 0, GOL.alt, GOL.x1, 0, GOL.alt, branco, 5);
+}
+
+function desenharGoleiro() {
+  const p = proj3(goleiro.x, goleiro.y, 0);
+  if (!p) return;
+
+  const s = p.s;
+  const alt = 0.11 * s;
+  const larg = 0.03 * s;
+
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, larg * 1.7, larg * 0.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = Math.max(2, larg * 0.55);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(p.x - larg * 1.6, p.y - alt * 0.62);
+  ctx.lineTo(p.x + larg * 1.6, p.y - alt * 0.62);
+  ctx.stroke();
+
+  ctx.fillStyle = "#facc15";
+  rr(p.x - larg * 0.75, p.y - alt * 0.72, larg * 1.5, alt * 0.5, larg * 0.3);
+  ctx.fill();
+
+  ctx.fillStyle = "#f5c9a0";
+  ctx.beginPath();
+  ctx.arc(p.x, p.y - alt * 0.85, larg * 0.58, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.lineCap = "butt";
+}
+
+function desenharJogador() {
+  const p = proj3(jogador.x, jogador.y, 0);
+  if (!p) return;
+
+  const s = p.s;
+  const alt = JOG_ALT * s;
+  const larg = 0.028 * s;
+
+  /* Sombra */
+  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, larg * 1.6, larg * 0.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  /* Pernas */
+  const bal = Math.sin(jogador.passo) * larg * 0.6;
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = Math.max(2, larg * 0.5);
+  ctx.lineCap = "round";
+
+  ctx.beginPath();
+  ctx.moveTo(p.x - larg * 0.36, p.y - alt * 0.44);
+  ctx.lineTo(p.x - larg * 0.36 + bal, p.y);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(p.x + larg * 0.36, p.y - alt * 0.44);
+  ctx.lineTo(p.x + larg * 0.36 - bal, p.y);
+  ctx.stroke();
+
+  /* Camisa */
+  const corpoY = p.y - alt * 0.8;
+  ctx.fillStyle = "#f8fafc";
+  rr(p.x - larg * 0.7, corpoY, larg * 1.4, alt * 0.44, larg * 0.35);
+  ctx.fill();
+
+  ctx.fillStyle = "#2563eb";
+  rr(p.x - larg * 0.7, corpoY + alt * 0.16, larg * 1.4, alt * 0.1, larg * 0.1);
+  ctx.fill();
+
+  /* Braços */
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = Math.max(2, larg * 0.42);
+  ctx.beginPath();
+  ctx.moveTo(p.x - larg * 0.7, corpoY + alt * 0.08);
+  ctx.lineTo(p.x - larg * 1.1, corpoY + alt * 0.3 + bal * 0.4);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(p.x + larg * 0.7, corpoY + alt * 0.08);
+  ctx.lineTo(p.x + larg * 1.1, corpoY + alt * 0.3 - bal * 0.4);
+  ctx.stroke();
+
+  /* Cabeça */
+  ctx.fillStyle = "#f5c9a0";
+  ctx.beginPath();
+  ctx.arc(p.x, p.y - alt * 0.9, larg * 0.56, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#1e293b";
+  ctx.beginPath();
+  ctx.arc(p.x, p.y - alt * 0.95, larg * 0.56, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.fill();
+
+  ctx.lineCap = "butt";
+}
+
+function desenharBola() {
+  const base = proj3(bola.x, bola.y, 0);
+  if (!base) return;
+
+  const s = base.s;
+  const r = BOLA_R * s;
+  const py = base.y - bola.z * s;
+
+  const esc = 1 - Math.min(0.55, bola.z * 1.8);
+  ctx.fillStyle = `rgba(0,0,0,${0.38 * esc})`;
+  ctx.beginPath();
+  ctx.ellipse(base.x, base.y, r * 1.1 * esc, r * 0.42 * esc, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const g = ctx.createRadialGradient(
+    base.x - r * 0.35, py - r * 0.35, r * 0.1,
+    base.x, py, r * 1.1
+  );
+  g.addColorStop(0, "#ffffff");
+  g.addColorStop(1, "#c3ceda");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(base.x, py, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(15,23,42,0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = "#1e293b";
+  for (let i = 0; i < 3; i++) {
+    const a = bola.rot + i * 2.1;
+    ctx.beginPath();
+    ctx.arc(base.x + Math.cos(a) * r * 0.45, py + Math.sin(a) * r * 0.45, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function desenharParticulas() {
+  estado.particulas.forEach((p) => {
+    const pr = proj3(p.x, p.y, p.z);
+    if (!pr) return;
+    ctx.globalAlpha = Math.min(1, p.vida);
+    ctx.fillStyle = p.cor;
+    ctx.beginPath();
+    ctx.arc(pr.x, pr.y, p.tam * pr.s, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+/* Anel no gramado mostrando onde a mira está batendo */
+function desenharAlvoNoChao() {
+  const alvo = alvoDaMira();
+  if (!alvo) return;
+
+  const p = proj3(alvo.x, alvo.y, 0);
+  if (!p) return;
+
+  const raio = 0.022 * p.s;
+  const cor = estado.carregando
+    ? `rgba(250, 204, 21, ${0.55 + estado.forca * 0.45})`
+    : "rgba(250, 204, 21, 0.45)";
+
+  ctx.strokeStyle = cor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, raio, raio * 0.42, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, raio * 0.45, raio * 0.19, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/* Mira fixa no centro da tela */
+function desenharMira() {
+  const cx = W / 2;
+  const cy = H / 2;
+
+  ctx.strokeStyle = "rgba(250, 204, 21, 0.9)";
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(cx - 20, cy);
+  ctx.lineTo(cx - 6, cy);
+  ctx.moveTo(cx + 6, cy);
+  ctx.lineTo(cx + 20, cy);
+  ctx.moveTo(cx, cy - 20);
+  ctx.lineTo(cx, cy - 6);
+  ctx.moveTo(cx, cy + 6);
+  ctx.lineTo(cx, cy + 20);
+  ctx.stroke();
+
+  /* Anel de força em volta da mira */
+  if (estado.carregando) {
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.95)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * estado.forca);
+    ctx.stroke();
+  }
+}
+
+function desenharMensagem() {
+  if (!estado.msg) return;
+
+  const m = estado.msg;
+  const alpha = Math.min(1, m.t * 2.2);
+
+  ctx.globalAlpha = alpha;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "900 34px system-ui, sans-serif";
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = "rgba(0,0,0,0.65)";
+  ctx.strokeText(m.texto, W / 2, 150);
+  ctx.fillStyle = m.cor;
+  ctx.fillText(m.texto, W / 2, 150);
+  ctx.globalAlpha = 1;
+}
+
+/* =========================================================
+   CICLO DE VIDA
+   ========================================================= */
+function iniciarJogo() {
+  estado.rodando = true;
+  estado.fim = false;
+  estado.gols = 0;
+  estado.tempo = TEMPO_MAX;
+  estado.particulas.length = 0;
+  estado.msg = null;
+  estado.espera = 0;
+
+  camera.yaw = 0;
+  camera.pitch = -0.26;
+
+  HUD_GOLS.textContent = "0";
+  HUD_TEMPO.textContent = formatarTempo(TEMPO_MAX);
+  HUD_FORCA.textContent = "0%";
+
+  OVERLAY.classList.add("escondido");
+  reiniciarJogada();
+}
+
+function finalizarJogo() {
+  if (estado.fim) return;
+  estado.fim = true;
+  estado.rodando = false;
+  estado.carregando = false;
+  teclas.clear();
+
+  OVERLAY.classList.remove("escondido");
+  const card = OVERLAY.querySelector(".overlay-card");
+  card.innerHTML = `
+    <span class="tag">FIM DE JOGO</span>
+    <h1>${estado.gols} ${estado.gols === 1 ? "GOL" : "GOLS"}</h1>
+    <p class="sub">${
+      estado.gols >= 8
+        ? "Artilheiro da noite! Que categoria."
+        : estado.gols >= 4
+        ? "Boa partida! Você achou os espaços."
+        : "Tente conduzir a bola para mais perto do gol antes de chutar."
+    }</p>
+    <button type="button" class="btn" id="btn-reiniciar">JOGAR NOVAMENTE 🔄</button>
+  `;
+  card.querySelector("#btn-reiniciar").addEventListener("click", iniciarJogo);
+
+  window.parent.postMessage(
+    {
+      type: "vrgame:finish",
+      score: estado.gols,
+      maxScore: 10,
+      timeMs: TEMPO_MAX * 1000,
+      detail: { jogo: "chute-programado" },
+    },
+    "*"
+  );
+}
+
+/* =========================================================
+   LOOP
+   ========================================================= */
+let ultimo = 0;
+
+function loop(ts) {
+  requestAnimationFrame(loop);
+  if (!ultimo) ultimo = ts;
+  const dt = Math.min((ts - ultimo) / 1000, 0.05);
+  ultimo = ts;
+
+  atualizar(dt);
+  atualizarCamera(dt);
+  desenhar();
+}
+
+requestAnimationFrame(loop);
+
+window.parent.postMessage({ type: "vrgame:ready" }, "*");
